@@ -1091,7 +1091,7 @@ test(
     await notice.waitFor();
     await slide.click();
     await page
-      .getByRole("button", { name: "Summer full Moon", exact: true })
+      .getByRole("button", { name: "June full Moon", exact: true })
       .click();
     await notice.waitFor({ state: "detached" });
     assert.equal(await time(page).inputValue(), "22:00");

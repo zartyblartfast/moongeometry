@@ -55,9 +55,14 @@ import {
   shareInfographicFilename,
 } from "@/lib/share-infographic";
 import { AppDialog, AppDialogDescription, AppDialogTitle } from "./app-dialog";
+import { skyLesson, bearing } from "@/lib/sky-lesson";
+import { SkyWorkings } from "./sky-workings";
 import { DeclinationDiagram } from "./declination-diagram";
 import { CheckPrediction } from "./explain-check";
-import { LocalSkyCoordinateDiagrams } from "./local-sky-coordinate-diagrams";
+import {
+  LocalSkyCoordinateDiagrams,
+  MeridianHeight,
+} from "./local-sky-coordinate-diagrams";
 import { LocalSkyHeader } from "./local-sky-header";
 import { MoonPhase } from "./moon-phase";
 import { PlaceSearch } from "./place-search";
@@ -581,7 +586,11 @@ export function MoonApp() {
               }
             </p>
             <a
-              href="/guide/"
+              href={
+                mounted
+                  ? `/guide/${urlForState(lat, lon, instant).slice(1)}`
+                  : "/guide/"
+              }
               className="mt-1 inline-block text-xs font-semibold text-gold underline decoration-gold/40 underline-offset-4 hover:text-fg"
             >
               How it works
@@ -906,14 +915,14 @@ export function MoonApp() {
                   className="min-h-9 rounded-full bg-surface-2 px-3 text-sm text-fg"
                   onClick={() => setInstant(nearestFullEvening(2026, 11, lon))}
                 >
-                  Winter full Moon
+                  December full Moon
                 </button>
                 <button
                   type="button"
                   className="min-h-9 rounded-full bg-surface-2 px-3 text-sm text-fg"
                   onClick={() => setInstant(nearestFullEvening(2026, 5, lon))}
                 >
-                  Summer full Moon
+                  June full Moon
                 </button>
               </div>
             </div>
@@ -936,6 +945,8 @@ export function MoonApp() {
           refractionDeg={refractionDeg}
           azimuthDeg={azDeg}
           declinationDeg={sky.decDeg}
+          arcTop={ev.transitAlt}
+          raDeg={(sky.moon.observedEquatorial.ra * 180) / Math.PI}
           hourAngleDeg={hourAngleDeg}
           moonEclLonDeg={moonEclLonDeg}
           moonEclLatDeg={moonEclLatDeg}
@@ -974,6 +985,8 @@ function ExplainPanel({
   refractionDeg,
   azimuthDeg,
   declinationDeg,
+  arcTop,
+  raDeg,
   hourAngleDeg,
   moonEclLonDeg,
   moonEclLatDeg,
@@ -995,6 +1008,8 @@ function ExplainPanel({
   refractionDeg: number;
   azimuthDeg: number;
   declinationDeg: number;
+  arcTop: number | null;
+  raDeg: number;
   hourAngleDeg: number;
   moonEclLonDeg: number;
   moonEclLatDeg: number;
@@ -1005,6 +1020,11 @@ function ExplainPanel({
   const instant = useMoon((s) => s.instant);
   const simulated = useMoon(
     (s) => s.orbit !== s.instant || s.playing === "slide",
+  );
+  const orbit = useMoon((s) => s.orbit);
+  const lesson = useMemo(
+    () => skyLesson(instant, lat, lon, orbit, simulated, arcTop),
+    [instant, lat, lon, orbit, simulated, arcTop],
   );
   const refractionLabel = `${(refractionDeg * 60).toFixed(1)}′`;
   const geometricDetail = `${geometricAltitudeDeg < 0 ? "−" : ""}${Math.abs(geometricAltitudeDeg).toFixed(3)}°`;
@@ -1059,7 +1079,10 @@ function ExplainPanel({
           ))}
         </nav>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 text-sm leading-6 text-muted">
+        <div
+          key={tab}
+          className="min-h-0 flex-1 overflow-y-auto p-4 text-sm leading-6 text-muted"
+        >
           {simulated && (
             <p className="mb-4 border-l-2 border-gold pl-3 text-fg">
               Slide the Moon simulation: the orbital position moves separately
@@ -1070,12 +1093,40 @@ function ExplainPanel({
           {tab === "check" && <CheckPrediction />}
           {tab === "summary" ? (
             <div className="space-y-3">
-              <p className="text-base text-fg">
-                The left diagram is a schematic orrery: ephemeris directions set
-                the Sun and Moon angles, while sizes and distances are
-                simplified. The right diagram applies Earth's rotation, your
-                position and observer parallax to show the local sky.
+              <p className="text-base text-fg">{lesson.position}</p>
+              <p>
+                <strong className="text-fg">Why this height? </strong>
+                {lesson.orbit}
               </p>
+              <p>
+                <strong className="text-fg">Why now? </strong>
+                {lesson.motion}
+              </p>
+              <div className="divide-y divide-line border-y border-line">
+                {lesson.next && (
+                  <details>
+                    <summary className="cursor-pointer py-2 font-semibold text-gold">
+                      One hour later
+                    </summary>
+                    <p className="pb-2">
+                      {lesson.next} Close Explain and move the clock forward to
+                      check the silver Moon’s position.
+                    </p>
+                  </details>
+                )}
+                <details>
+                  <summary className="cursor-pointer py-2 font-semibold text-gold">
+                    See the three angles
+                  </summary>
+                  <MeridianHeight lat={lat} dec={declinationDeg} />
+                  <DeclinationDiagram degrees={declinationDeg} />
+                  <LocalSkyCoordinateDiagrams
+                    alt={altitudeDeg}
+                    az={azimuthDeg}
+                    defined={bearing(lat, declinationDeg, hourAngleDeg).defined}
+                  />
+                </details>
+              </div>
               <ValueGrid
                 rows={[
                   ["Observer", `${lat}°, ${lon}°`],
@@ -1093,16 +1144,6 @@ function ExplainPanel({
                   ["Sunrise / sunset · mean solar, then UTC", solarEvents],
                 ]}
               />
-              <p>
-                The key bridge is{" "}
-                <strong className="text-fg">declination</strong>: the Moon's
-                orbital position gives it a north/south angle on the celestial
-                sphere. From your latitude, that declination determines how high
-                its daily arc can climb. Earth's rotation then moves that arc
-                across your local sky during the day.
-              </p>
-              <DeclinationDiagram />
-              <LocalSkyCoordinateDiagrams />
             </div>
           ) : null}
 
@@ -1170,6 +1211,15 @@ function ExplainPanel({
                 atmosphere is then used to lift the altitude by the displayed
                 refraction amount; azimuth is unchanged.
               </p>
+              <SkyWorkings
+                lat={lat}
+                lon={lon}
+                instant={instant}
+                orbit={orbit}
+                dec={declinationDeg}
+                hour={hourAngleDeg}
+                ra={raDeg}
+              />
             </div>
           ) : null}
 

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DECLINATION_DIAGRAM } from "./declination-diagram.ts";
+import { declinationDiagram } from "./declination-diagram.ts";
 
+const DECLINATION_DIAGRAM = declinationDiagram(28);
 function angleDeg(x: number, y: number): number {
   return (Math.atan2(-y, x) * 180) / Math.PI;
 }

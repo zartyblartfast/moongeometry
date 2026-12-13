@@ -258,7 +258,7 @@ try {
     await page.evaluate(async () => {
       const { useMoon } = await import("/src/lib/store.ts");
       useMoon.getState().setPlaying("none");
-      const link = document.querySelector('a[href="/guide/"]');
+      const link = document.querySelector('a[href^="/guide/"]');
       // The app's guide anchor uses full navigation; use the router history to unmount in-place.
       history.pushState({}, "", link.getAttribute("href"));
     });

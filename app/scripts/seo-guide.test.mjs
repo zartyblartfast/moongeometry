@@ -46,7 +46,7 @@ test("guide route provides unique metadata and substantive initial content", () 
 test("homepage contains an ordinary How it works link to the guide", () => {
   assert.match(
     moonApp,
-    /<a[\s\S]*href=["']\/guide\/["'][\s\S]*>\s*How it works\s*<\/a>/,
+    /<a[\s\S]*href=\{\s*mounted[\s\S]*?"\/guide\/"\s*\}[\s\S]*>\s*How it works\s*<\/a>/,
   );
 });
 

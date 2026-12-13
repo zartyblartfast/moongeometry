@@ -268,7 +268,7 @@ test(
     }
     await clearHour(page);
     await page
-      .getByRole("button", { name: "Summer full Moon", exact: true })
+      .getByRole("button", { name: "June full Moon", exact: true })
       .click();
     await page.waitForFunction(
       () => document.querySelector('input[type="time"]').value === "22:00",
@@ -874,7 +874,7 @@ for (const action of ["date", "time", "current time", "preset", "scrubber"]) {
           .click();
       if (action === "preset")
         await page
-          .getByRole("button", { name: "Summer full Moon", exact: true })
+          .getByRole("button", { name: "June full Moon", exact: true })
           .click();
       if (action === "scrubber")
         await page
@@ -1246,3 +1246,52 @@ test("daily solar and lunar times reflect the selected date, not frozen arcs", a
     assert.deepEqual(await row.locator("dd").allInnerTexts(), [expected]);
   }
 });
+
+test(
+  "sky lesson follows observation and the guide restores the solar minute",
+  { timeout: 60000 },
+  async (t) => {
+    const { page } = await open(t, {
+      viewport: { width: 412, height: 915 },
+      touch: true,
+    });
+    await page.goto(
+      base + "/?lat=54.094&lon=-4.767&date=2026-12-13&time=16:57",
+    );
+    await page
+      .locator('[title^="IANA zone:"]')
+      .first()
+      .waitFor({ state: "attached" });
+    const original = page.url();
+    await page.getByRole("button", { name: "Explain", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    assert.match(await dialog.innerText(), /18.8° south/);
+    assert.match(await dialog.innerText(), /descending/);
+    assert.equal(await dialog.locator("details[open]").count(), 0);
+    await dialog.getByText("One hour later", { exact: true }).click();
+    assert.match(await dialog.innerText(), /17:57.*11.0°/);
+    await dialog.getByText("See the three angles", { exact: true }).click();
+    assert.equal(await dialog.locator("figure svg:visible").count(), 3);
+    assert.equal(
+      await dialog.evaluate((el) => el.scrollWidth > el.clientWidth),
+      false,
+    );
+    await dialog.getByText("How was this calculated?").click();
+    await dialog.getByText("Which way? Azimuth").click();
+    assert.match(await dialog.innerText(), /atan2.*201.3°/);
+    await dialog.getByText("Close", { exact: true }).click();
+    await page.getByText("How it works", { exact: true }).click();
+    await page
+      .getByText("Return to your observation", { exact: true })
+      .first()
+      .click();
+    await page
+      .locator('[title^="IANA zone:"]')
+      .first()
+      .waitFor({ state: "attached" });
+    assert.equal(
+      new URL(page.url()).searchParams.toString(),
+      new URL(original).searchParams.toString(),
+    );
+  },
+);

@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 const GUIDE_TITLE = "Why the Moon’s Path Changes | Moon Geometry Guide";
@@ -26,6 +27,17 @@ const sections = [
 ] as const;
 
 function Guide() {
+  const [observation, setObservation] = useState("");
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const state = new URLSearchParams();
+    for (const key of ["lat", "lon", "date", "time"]) {
+      const value = params.get(key);
+      if (!value) return;
+      state.set(key, value);
+    }
+    setObservation(`/?${state}`);
+  }, []);
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl px-4 py-4 lg:px-5 lg:py-6">
       <header className="mb-5 border-b border-line pb-5">
@@ -45,10 +57,12 @@ function Guide() {
             </p>
           </div>
           <a
-            href="/"
+            href={observation || "/"}
             className="rounded-full bg-gold px-4 py-2 text-sm font-semibold text-bg hover:bg-fg"
           >
-            Open the Moon Path Visualizer
+            {observation
+              ? "Return to your observation"
+              : "Open the Moon Path Visualizer"}
           </a>
         </div>
       </header>
@@ -90,7 +104,10 @@ function Guide() {
               <li>Read the Moon’s altitude, azimuth and declination.</li>
               <li>Compare rise, set and the top of the daily path.</li>
               <li>Drag the orbital model or choose a Model view.</li>
-              <li>Use Spin Earth or Slide the Moon to reveal motion.</li>
+              <li>
+                Spin Earth advances time. Slide the Moon changes its orbital
+                position while the clock stays fixed.
+              </li>
               <li>
                 Open Explain → How was this calculated? for the inputs and
                 results.
@@ -112,17 +129,17 @@ function Guide() {
                 eyebrow="Orbital geometry"
                 title="Why the Moon gets its declination"
               >
-                The left diagram is a schematic orrery. Green marks Earth’s
+                Orbital geometry shows the view from space. Green marks Earth’s
                 equatorial plane, gold marks the ecliptic and sunlight, and
                 silver marks the Moon’s orbit. Ephemeris directions set the
                 displayed Sun and Moon angles, but sizes and distances are not
                 drawn to scale.
               </Concept>
               <Concept eyebrow="Local sky" title="Where that geometry appears">
-                The right diagram places the calculated Sun and Moon paths on
-                your local sky. The centre is the zenith, the edge is the
-                horizon, gold is the Sun and silver is the Moon. The small tick
-                identifies the top of the Moon’s path.
+                Local sky path shows the view from the observer on Earth.
+                Imagine standing there and looking up. The centre is the zenith,
+                the edge is the horizon, gold is the Sun and silver is the Moon.
+                The small tick identifies the top of the Moon’s path.
               </Concept>
             </div>
           </GuideSection>
@@ -158,11 +175,11 @@ function Guide() {
 
           <GuideSection id="comparison" title="Worked comparison">
             <p>
-              Use New York at approximately 40.7° N, 74.0° W. Select the Winter
-              full Moon preset, record the declination, top of path, rise and
-              set, then repeat with Summer full Moon. Keeping the observer fixed
-              makes the effect of changing lunar declination visible in both
-              diagrams and in the numerical results.
+              In New York, which full Moon climbs higher? Open each example
+              below and compare the silver arc at the same latitude and clock
+              time. December is winter here, but summer in the Southern
+              Hemisphere. Try reversing the sign of the latitude. Does the same
+              month still win?
             </p>
             <figure className="overflow-hidden rounded-card border border-line bg-bg/50">
               <img
@@ -191,7 +208,12 @@ function Guide() {
                 <tbody>
                   <tr className="border-t border-line">
                     <td className="px-3 py-2 text-fg">
-                      Winter full Moon
+                      <a
+                        className="text-gold underline underline-offset-4"
+                        href="/?lat=40.7&lon=-74&date=2026-12-23&time=22:00"
+                      >
+                        December full Moon
+                      </a>
                       <span className="block text-xs text-muted">
                         23 Dec 2026 · 22:00 mean solar
                       </span>
@@ -202,7 +224,12 @@ function Guide() {
                   </tr>
                   <tr className="border-t border-line">
                     <td className="px-3 py-2 text-fg">
-                      Summer full Moon
+                      <a
+                        className="text-gold underline underline-offset-4"
+                        href="/?lat=40.7&lon=-74&date=2026-06-29&time=22:00"
+                      >
+                        June full Moon
+                      </a>
                       <span className="block text-xs text-muted">
                         29 Jun 2026 · 22:00 mean solar
                       </span>
@@ -323,10 +350,12 @@ function Guide() {
               Ready to explore a particular place and date?
             </p>
             <a
-              href="/"
+              href={observation || "/"}
               className="rounded-full bg-gold px-4 py-2 text-sm font-semibold text-bg hover:bg-fg"
             >
-              Open the Moon Path Visualizer
+              {observation
+                ? "Return to your observation"
+                : "Open the Moon Path Visualizer"}
             </a>
           </footer>
         </article>

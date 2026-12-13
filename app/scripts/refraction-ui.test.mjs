@@ -415,7 +415,9 @@ test(
       device: { viewport: { width: 1440, height: 900 } },
     });
     const dialog = await calculation(page);
-    const formula = dialog.locator(".font-mono");
+    const formula = dialog
+      .locator(".font-mono")
+      .filter({ hasText: "h geometric = asin" });
     const text = await formula.innerText();
     assert.match(
       text,
@@ -471,7 +473,9 @@ test(
         fullPage: true,
       });
     const dialog = await calculation(page);
-    const formula = dialog.locator(".font-mono");
+    const formula = dialog
+      .locator(".font-mono")
+      .filter({ hasText: "h geometric = asin" });
     assert.match(
       await formula.innerText(),
       /h apparent ≈ −0\.259° \+ 0\.522° ≈ 0\.263°/,
