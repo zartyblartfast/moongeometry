@@ -930,9 +930,9 @@ test(
     const set = sky.locator("dt").filter({ hasText: /^Set/ }).locator("..");
     assert.equal(
       await rise.locator("dd").innerText(),
-      "19:49· 00:45 UTC, 28 Nov",
+      "19:48· 00:44 UTC, 28 Nov",
     );
-    assert.equal(await set.locator("dd").innerText(), "10:40· 15:36 UTC");
+    assert.equal(await set.locator("dd").innerText(), "10:25· 15:21 UTC");
     assert.equal(await rise.locator("dt").innerText(), "Rise · mean solar");
     assert.equal(await set.locator("dt").innerText(), "Set · mean solar");
     assert.match(await sky.innerText(), /Moon centre, standard refraction/);
@@ -951,7 +951,7 @@ test(
     );
     assert.equal(
       await events.locator("dd").innerText(),
-      "19:49 · 00:45 UTC, 28 Nov / 10:40 · 15:36 UTC",
+      "19:48 · 00:44 UTC, 28 Nov / 10:25 · 15:21 UTC",
     );
   },
 );
@@ -965,13 +965,13 @@ test(
     await page.locator('[title="IANA zone: Europe/London"]').waitFor();
     const sky = localSky(page);
     for (const [term, expected] of [
-      ["Rise · mean solar", "13:23· 13:23 UTC"],
-      ["Set · mean solar", "05:58· 05:58 UTC"],
+      ["Rise · mean solar", "13:10· 13:10 UTC"],
+      ["Set · mean solar", "05:04· 05:04 UTC"],
     ]) {
       assert.equal(
         await sky
           .locator("dt")
-          .filter({ hasText: term })
+          .filter({ hasText: new RegExp(`^${term}$`) })
           .locator("..")
           .locator("dd")
           .innerText(),
@@ -986,7 +986,7 @@ test(
       .locator("..");
     assert.equal(
       await events.locator("dd").innerText(),
-      "13:23 · 13:23 UTC / 05:58 · 05:58 UTC",
+      "13:10 · 13:10 UTC / 05:04 · 05:04 UTC",
     );
   },
 );
@@ -1203,3 +1203,46 @@ test(
     );
   },
 );
+test("precise coordinates and solar minute survive navigation and reload", async (t) => {
+  const { page } = await open(t);
+  for (const time of ["16:57", "00:00"]) {
+    await page.goto(
+      base + "/?lat=54.094&lon=-4.767&date=2026-12-13&time=" + time,
+    );
+    for (let i = 0; i < 2; i++) {
+      await page
+        .locator('[title^="IANA zone:"]')
+        .first()
+        .waitFor({ state: "attached" });
+      assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {
+        lat: "54.094",
+        lon: "-4.767",
+        date: "2026-12-13",
+        time,
+      });
+      if (time === "16:57")
+        assert.match(await localSky(page).innerText(), /14.8°[\s\S]*201.3°/);
+      if (!i) await page.reload();
+    }
+  }
+});
+test("daily solar and lunar times reflect the selected date, not frozen arcs", async (t) => {
+  const { page } = await open(t);
+  await page.goto(base + "/?lat=54.094&lon=-4.767&date=2026-12-13&time=16:57");
+  await page
+    .locator('[title^="IANA zone:"]')
+    .first()
+    .waitFor({ state: "attached" });
+  for (const [name, expected] of [
+    ["Rise", "11:16· 11:35 UTC"],
+    ["Set", "19:50· 20:09 UTC"],
+    ["Sunrise", "08:11· 08:30 UTC"],
+    ["Sunset", "15:36· 15:55 UTC"],
+  ]) {
+    const row = localSky(page)
+      .locator("dt")
+      .filter({ hasText: new RegExp(`^${name} · mean solar$`) })
+      .locator("..");
+    assert.deepEqual(await row.locator("dd").allInnerTexts(), [expected]);
+  }
+});

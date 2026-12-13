@@ -168,22 +168,7 @@ export function observedSkyPath(
     scanSamples.push(sampleAt(scanStart + i * SCAN_STEP_MS));
   }
 
-  const extrema: TimedSample[] = [];
-  for (let i = 1; i < scanSamples.length - 1; i++) {
-    const before = scanSamples[i - 1]!;
-    const candidate = scanSamples[i]!;
-    const after = scanSamples[i + 1]!;
-    const localMaximum = candidate.altDeg >= before.altDeg && candidate.altDeg >= after.altDeg;
-    const localMinimum = candidate.altDeg <= before.altDeg && candidate.altDeg <= after.altDeg;
-    if (localMaximum && (candidate.altDeg > before.altDeg || candidate.altDeg > after.altDeg)) {
-      extrema.push(refineExtremum(sampleAt, before.t, after.t, true));
-    }
-    if (localMinimum && (candidate.altDeg < before.altDeg || candidate.altDeg < after.altDeg)) {
-      extrema.push(refineExtremum(sampleAt, before.t, after.t, false));
-    }
-  }
-
-  const eventPoints = [...scanSamples, ...extrema].sort((a, b) => a.t - b.t);
+  const eventPoints = withExtrema(sampleAt, scanSamples);
   const pathStart = instant - SIDEREAL_DAY_MS / 2;
   const pathEnd = instant + SIDEREAL_DAY_MS / 2;
   const classificationPoints = eventPoints.filter((sample) => sample.t >= pathStart && sample.t <= pathEnd);
@@ -245,4 +230,52 @@ export function observedViewState(
     moonPath: observedSkyPath(instant, latDeg, lonDeg, "moon", orbitInstant, provider),
     sunPath: observedSkyPath(instant, latDeg, lonDeg, "sun", orbitInstant, provider),
   };
+}
+function withExtrema(sampleAt: (t: number) => TimedSample, scanSamples: TimedSample[]) {
+  const extrema: TimedSample[] = [];
+  for (let i = 1; i < scanSamples.length - 1; i++) {
+    const before = scanSamples[i - 1]!;
+    const candidate = scanSamples[i]!;
+    const after = scanSamples[i + 1]!;
+    const localMaximum = candidate.altDeg >= before.altDeg && candidate.altDeg >= after.altDeg;
+    const localMinimum = candidate.altDeg <= before.altDeg && candidate.altDeg <= after.altDeg;
+    if (localMaximum && (candidate.altDeg > before.altDeg || candidate.altDeg > after.altDeg)) {
+      extrema.push(refineExtremum(sampleAt, before.t, after.t, true));
+    }
+    if (localMinimum && (candidate.altDeg < before.altDeg || candidate.altDeg < after.altDeg)) {
+      extrema.push(refineExtremum(sampleAt, before.t, after.t, false));
+    }
+  }
+
+  return [...scanSamples, ...extrema].sort((a, b) => a.t - b.t);
+}
+
+// Real events on [mean solar midnight, next midnight). Unlike the illustration,
+// Earth and the body both move at every evaluation, even during Slide the Moon.
+export function dailyEvents(midnight: number, latDeg: number, lonDeg: number) {
+  const provider = ephemerisAstronomyProvider;
+  function events(body: AstronomyBody) {
+    const sampleAt = (t: number): TimedSample => {
+      const state = provider.freezeBodyOrbitalState(body, t);
+      const { altitudeDeg, azimuthDeg } = horizontalAt(provider, t, latDeg, lonDeg, state);
+      // USNO solar upper edge: 34 arcmin refraction + 16 arcmin radius.
+      // Do not apply the atmospheric model a second time to the Sun.
+      const altDeg = body === "sun" ? altitudeDeg + 50 / 60
+        : standardAtmosphereRefraction(altitudeDeg).apparentAltitudeDeg;
+      return { t, altDeg, azDeg: azimuthDeg };
+    };
+    // Pad to bracket extrema at day boundaries and refine short polar events.
+    const steps = 48;
+    const samples = Array.from({length: steps + 3}, (_, i) =>
+      sampleAt(midnight + (i - 1) * SOLAR_DAY_MS / steps));
+    const points = withExtrema(sampleAt, samples);
+    const crossings = horizonCrossings(sampleAt, points).filter(({t}) =>
+      t >= midnight && t < midnight + SOLAR_DAY_MS);
+    return {
+      rise: crossings.find(c => c.direction === "rise")?.t ?? null,
+      set: crossings.find(c => c.direction === "set")?.t ?? null,
+      alwaysUp: crossings.length === 0 && samples[1 + steps / 2]!.altDeg > 0,
+    };
+  }
+  return { moon: events("moon"), sun: events("sun") };
 }

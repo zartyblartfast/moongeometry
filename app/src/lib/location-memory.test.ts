@@ -71,7 +71,7 @@ test("does not clear the restored place during the pre-mount coordinate effect",
   assert.equal(rememberedPlaceAfterCoordinateChange(true, london, 0, 0), null);
 });
 
-test("restores the exact saved place when the normal URL contains its rounded coordinates", () => {
+test("a shared URL wins even if a nearby saved place rounds to it", () => {
   assert.deepEqual(
     resolveInitialLocation(
       { lat: london.lat, lon: london.lon, spinHours: 2, place: london },
@@ -80,7 +80,7 @@ test("restores the exact saved place when the normal URL contains its rounded co
       0,
       0,
     ),
-    { lat: london.lat, lon: london.lon, place: london },
+    { lat: 51.5, lon: -0.1, place: null },
   );
 });
 

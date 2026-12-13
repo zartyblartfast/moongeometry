@@ -21,7 +21,7 @@ import {
   nearestFullEvening,
   timeInputValue,
 } from "@/lib/astro";
-import { observedViewState } from "@/lib/astronomy/observed";
+import { dailyEvents, observedViewState } from "@/lib/astronomy/observed";
 import {
   formatCivilTime,
   lookupTimeZone,
@@ -133,13 +133,11 @@ function readUrlState(): UrlState {
 }
 
 function urlForState(lat: number, lon: number, instant: number) {
-  const roundedLat = Math.round(lat * 10) / 10;
-  const roundedLon = Math.round(lon * 10) / 10;
   const params = new URLSearchParams({
-    lat: roundedLat.toFixed(1),
-    lon: roundedLon.toFixed(1),
-    date: dateInputValue(instant, roundedLon),
-    time: timeInputValue(instant, roundedLon),
+    lat: String(lat),
+    lon: String(lon),
+    date: dateInputValue(instant, lon),
+    time: timeInputValue(instant, lon),
   });
   return `${window.location.pathname}?${params.toString()}`;
 }
@@ -309,30 +307,29 @@ export function MoonApp() {
   const hourAngleDeg = (sky.moon.horizontal.hourAngle * 180) / Math.PI;
   const moonEclLonDeg = sky.moon.ecliptic.longitudeDeg;
   const moonEclLatDeg = sky.moon.ecliptic.latitudeDeg;
-  const riseLabel = ev.rise
-    ? formatSolarAndUtc(ev.rise, lon)
-    : ev.alwaysUp
-      ? "Up all day"
-      : ev.alwaysDown
-        ? "Does not rise"
-        : "—";
-  const setLabel = ev.set
-    ? formatSolarAndUtc(ev.set, lon)
-    : ev.alwaysUp
-      ? "Up all day"
-      : ev.alwaysDown
-        ? "Does not set"
-        : "—";
-  const riseValue = ev.rise ? (
-    <SolarUtcValue instant={ev.rise} lon={lon} />
-  ) : (
-    riseLabel
+  const date = localParts(instant, lon);
+  const midnight = fromLocal(date.y, date.m, date.day, 0, 0, lon);
+  const { moon, sun } = useMemo(
+    () => dailyEvents(midnight, lat, lon),
+    [midnight, lat, lon],
   );
-  const setValue = ev.set ? (
-    <SolarUtcValue instant={ev.set} lon={lon} />
-  ) : (
-    setLabel
-  );
+  function event(body: typeof moon, direction: "rise" | "set") {
+    const time = body[direction];
+    const label =
+      time != null
+        ? formatSolarAndUtc(time, lon)
+        : body.alwaysUp
+          ? "Up all day"
+          : `Does not ${direction}`;
+    return {
+      label,
+      value: time != null ? <SolarUtcValue instant={time} lon={lon} /> : label,
+    };
+  }
+  const rise = event(moon, "rise");
+  const set = event(moon, "set");
+  const sunrise = event(sun, "rise");
+  const sunset = event(sun, "set");
   const altitudeLabel = altDeg < 0 ? "Below horizon" : deg1(altDeg);
   const azimuthLabel = `${deg1(azDeg)} · ${compass(azDeg)}`;
   const scrubberMinute = timeScrubberMinute(instant, lon);
@@ -722,11 +719,15 @@ export function MoonApp() {
                   k="Top of path"
                   v={ev.transitAlt == null ? "—" : deg1(ev.transitAlt)}
                 />
-                <Stat k="Rise · mean solar" v={riseValue} />
-                <Stat k="Set · mean solar" v={setValue} />
+                <Stat k="Rise · mean solar" v={rise.value} />
+                <Stat k="Set · mean solar" v={set.value} />
+                <Stat k="Sunrise · mean solar" v={sunrise.value} />
+                <Stat k="Sunset · mean solar" v={sunset.value} />
               </dl>
               <p className="text-xs text-muted">
-                Rise/set · Moon centre, standard refraction
+                <span>Rise/set · Moon centre, standard refraction</span>
+                {" · "}Sunrise/sunset · upper edge. Times for the selected date,
+                not the fixed arcs.
               </p>
               <p className="text-sm text-fg">
                 Geometric h at meridian = 90° − |{lat.toFixed(1)}° −{" "}
@@ -938,8 +939,9 @@ export function MoonApp() {
           hourAngleDeg={hourAngleDeg}
           moonEclLonDeg={moonEclLonDeg}
           moonEclLatDeg={moonEclLatDeg}
-          rise={riseLabel}
-          set={setLabel}
+          rise={rise.label}
+          set={set.label}
+          solarEvents={`${sunrise.label} / ${sunset.label}`}
         />
       ) : null}
       {shareTrigger ? (
@@ -977,6 +979,7 @@ function ExplainPanel({
   moonEclLatDeg,
   rise,
   set,
+  solarEvents,
 }: {
   tab: ExplainTab;
   setTab: (tab: ExplainTab) => void;
@@ -995,6 +998,7 @@ function ExplainPanel({
   hourAngleDeg: number;
   moonEclLonDeg: number;
   moonEclLatDeg: number;
+  solarEvents: string;
   rise: string;
   set: string;
 }) {
@@ -1074,7 +1078,7 @@ function ExplainPanel({
               </p>
               <ValueGrid
                 rows={[
-                  ["Observer", `${lat.toFixed(1)}°, ${lon.toFixed(1)}°`],
+                  ["Observer", `${lat}°, ${lon}°`],
                   ["Moment", dateLabel],
                   [
                     "Phase",
@@ -1086,6 +1090,7 @@ function ExplainPanel({
                   ],
                   ["Azimuth", `${deg1(azimuthDeg)} · ${compass(azimuthDeg)}`],
                   ["Rise / set · mean solar, then UTC", `${rise} / ${set}`],
+                  ["Sunrise / sunset · mean solar, then UTC", solarEvents],
                 ]}
               />
               <p>
@@ -1184,8 +1189,8 @@ function ExplainPanel({
                   ephemeris-backed Sun and Moon directions, lunar ecliptic
                   coordinates, phase and illumination; topocentric declination,
                   geometric and standard-atmosphere apparent altitude and
-                  azimuth; and locally sampled sky paths with apparent-centre
-                  rise/set.
+                  azimuth; daily Moon-centre and solar upper-edge events
+                  calculated separately from the illustrative paths.
                 </li>
                 <li>
                   <strong className="text-fg">Kepler</strong> provides
@@ -1258,8 +1263,12 @@ function ExplainPanel({
               <ul className="list-disc space-y-2 pl-5">
                 <li>
                   Apparent altitude and rise/set use a standard sea-level
-                  atmosphere. Rise/set is the Moon centre crossing apparent
-                  altitude 0°; apparent disk radius, terrain, observer elevation
+                  atmosphere. Event times follow both bodies as they move on the
+                  selected mean-solar date, even during simulation. The drawn
+                  arcs hold their orbital positions fixed. Sunrise and sunset
+                  use the Sun’s upper edge (centre at −50′ geometric altitude).
+                  Moonrise and moonset use the Moon centre crossing apparent
+                  altitude 0°; lunar disk radius, terrain, observer elevation
                   and actual weather are not included.
                 </li>
                 <li>

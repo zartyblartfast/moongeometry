@@ -187,7 +187,7 @@ async function assertMain(page) {
   );
   assert.match(
     await value(stats, "Rise · mean solar"),
-    /^13:34/,
+    /^13:39/,
     "apparent-centre rise",
   );
   assert.match(

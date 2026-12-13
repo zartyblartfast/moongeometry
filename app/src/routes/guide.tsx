@@ -91,14 +91,18 @@ function Guide() {
               <li>Compare rise, set and the top of the daily path.</li>
               <li>Drag the orbital model or choose a Model view.</li>
               <li>Use Spin Earth or Slide the Moon to reveal motion.</li>
-              <li>Open Explain → How was this calculated? for the inputs and results.</li>
+              <li>
+                Open Explain → How was this calculated? for the inputs and
+                results.
+              </li>
               <li>Use Share to export the current diagrams as a PNG.</li>
             </ol>
             <p>
               The address bar keeps the selected latitude, longitude, date and
-              time, so a particular state can be bookmarked or shared. To check a
-              prediction, open Explain → How can I check it? for a record-first
-              outdoor measurement or a separate JPL Horizons model comparison.
+              time, so a particular state can be bookmarked or shared. To check
+              a prediction, open Explain → How can I check it? for a
+              record-first outdoor measurement or a separate JPL Horizons model
+              comparison.
             </p>
           </GuideSection>
 
@@ -139,7 +143,8 @@ function Guide() {
                 Geometric altitude at meridian transit
               </p>
               <p className="mt-2 overflow-x-auto font-mono text-base text-fg">
-                geometric altitude = 90° − | observer latitude − Moon declination |
+                geometric altitude = 90° − | observer latitude − Moon
+                declination |
               </p>
             </div>
             <p>
@@ -193,7 +198,7 @@ function Guide() {
                     </td>
                     <td className="px-3 py-2">+26.9°</td>
                     <td className="px-3 py-2">76.3°</td>
-                    <td className="px-3 py-2">16:22 / 07:44 mean solar</td>
+                    <td className="px-3 py-2">16:04 / 07:07 mean solar</td>
                   </tr>
                   <tr className="border-t border-line">
                     <td className="px-3 py-2 text-fg">
@@ -204,7 +209,7 @@ function Guide() {
                     </td>
                     <td className="px-3 py-2">−27.8°</td>
                     <td className="px-3 py-2">21.5°</td>
-                    <td className="px-3 py-2">19:57 / 04:23 mean solar</td>
+                    <td className="px-3 py-2">19:53 / 03:42 mean solar</td>
                   </tr>
                 </tbody>
               </table>
@@ -237,9 +242,14 @@ function Guide() {
                 sea-level atmospheric-refraction model.
               </li>
               <li>
-                Rise/set is the Moon centre crossing apparent altitude 0°. The
-                Moon’s apparent radius, observer elevation, terrain, buildings
-                and actual weather are not included.
+                Events follow the moving bodies throughout the selected
+                mean-solar date. A set can precede a rise, and either can be
+                absent. The arcs instead hold orbital positions fixed. Sunrise
+                and sunset use the upper edge (solar centre at −50′ geometric
+                altitude). Moonrise and moonset use the Moon centre crossing
+                apparent altitude 0°. The Moon’s apparent radius, observer
+                elevation, terrain, buildings and actual weather are not
+                included.
               </li>
               <li>
                 Object sizes, distances, orbit hoops, sunlight rays and the

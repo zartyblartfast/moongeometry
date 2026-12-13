@@ -97,17 +97,6 @@ export function resolveInitialLocation(
     savedLat,
     savedLon,
   );
-  const urlMatchesRoundedSavedPlace =
-    savedPlace !== null &&
-    urlLat !== undefined &&
-    urlLon !== undefined &&
-    Math.round(savedPlace.lat * 10) / 10 === urlLat &&
-    Math.round(savedPlace.lon * 10) / 10 === urlLon;
-
-  if (urlMatchesRoundedSavedPlace) {
-    return { lat: savedLat, lon: savedLon, place: savedPlace };
-  }
-
   const lat = urlLat ?? savedLat;
   const lon = urlLon ?? savedLon;
   return {
