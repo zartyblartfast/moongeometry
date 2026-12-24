@@ -154,6 +154,15 @@ test(
           )
           .getBoundingClientRect();
         return {
+          bottomGap:
+            section.getBoundingClientRect().bottom -
+            Array.from(section.querySelectorAll("button"))
+              .at(-1)
+              .getBoundingClientRect().bottom,
+          panelOffset:
+            section.getBoundingClientRect().bottom -
+            document.querySelector(".local-sky-panel").getBoundingClientRect()
+              .bottom,
           canvasHeight: scene.height,
           skyHeight: sky.height,
           outsideCanvas: r.top >= scene.bottom,
@@ -163,7 +172,11 @@ test(
           overflow: document.documentElement.scrollWidth > innerWidth,
         };
       });
-      assert.equal(geometry.canvasHeight, viewport.width >= 1024 ? 388 : 320);
+      if (viewport.width >= 1024) {
+        assert(geometry.canvasHeight > 388);
+        assert(Math.abs(geometry.panelOffset) < 1);
+        assert(Math.abs(geometry.bottomGap - 10) < 1);
+      } else assert.equal(geometry.canvasHeight, 320);
       assert.equal(geometry.skyHeight, viewport.width >= 1024 ? 256 : 208);
       assert(geometry.outsideCanvas && geometry.fits);
       assert.equal(geometry.invalidContainer, false);

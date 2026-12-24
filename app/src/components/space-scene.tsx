@@ -881,6 +881,11 @@ export function SpaceScene({
       const h = host.clientHeight || 1;
       renderer.setSize(w, h, false);
       camera.aspect = w / Math.max(h, 1);
+      // The desktop panel can grow taller than it is wide. Fit the orbit
+      // to the shorter dimension without changing the user's camera distance.
+      camera.zoom = window.matchMedia("(min-width: 1024px)").matches
+        ? 0.9 * Math.min(1, camera.aspect)
+        : 1;
       camera.updateProjectionMatrix();
       place();
     };

@@ -224,7 +224,10 @@ try {
           ),
         );
     });
-    await page.locator('input[type="date"]').fill("2027-01-15");
+    const date = page.locator('input[type="date"]');
+    if (!(await date.isVisible()))
+      await page.locator('.place-time-panel button[aria-expanded="false"]').click();
+    await date.fill("2027-01-15");
     await page.waitForFunction(() => window.__oldLoopDisposals === 3);
     if (name === "desktop-1280" && output) {
       await page

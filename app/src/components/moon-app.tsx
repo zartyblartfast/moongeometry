@@ -653,7 +653,7 @@ export function MoonApp({ pathsPage = false }: { pathsPage?: boolean } = {}) {
             }}
           >
             {({ controls, status, chart, orientationActive }) => (
-              <section className="local-sky-panel flex flex-col gap-2 rounded-card bg-surface p-3">
+              <section className="local-sky-panel flex flex-col gap-2 rounded-card bg-surface p-3 lg:gap-1">
                 <LocalSkyHeader
                   phase={
                     <MoonPhase
@@ -743,7 +743,7 @@ export function MoonApp({ pathsPage = false }: { pathsPage?: boolean } = {}) {
                     ? ". Fixed scale and sight stay aligned with the phone’s top edge."
                     : "; small tick = top of Moon path."}
                 </p>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm lg:gap-y-1">
                   <Stat
                     k={
                       <>
@@ -874,7 +874,7 @@ export function MoonApp({ pathsPage = false }: { pathsPage?: boolean } = {}) {
         </section>
         {!pathsPage && (
           <section className="orbital-panel order-last flex flex-col overflow-hidden rounded-card bg-surface lg:order-first">
-            <div className="relative h-80 min-h-72 lg:h-[24.25rem]">
+            <div className="relative h-80 min-h-72 lg:h-[24.25rem] lg:grow">
               <SpaceScene snapshot={sky} orbitInstant={orbit} />
               <div className="pointer-events-none absolute top-3 left-3 flex flex-col gap-1 text-xs">
                 <h2 className="mb-1 text-sm font-semibold text-fg">
@@ -907,7 +907,7 @@ export function MoonApp({ pathsPage = false }: { pathsPage?: boolean } = {}) {
                 </div>
               ) : null}
             </div>
-            <div className="grid gap-2 p-2.5">
+            <div className="grid shrink-0 gap-2 p-2.5">
               {altDeg < 0 ? (
                 <p className="text-xs text-muted">
                   {orbit !== instant || playing === "slide"
@@ -915,7 +915,9 @@ export function MoonApp({ pathsPage = false }: { pathsPage?: boolean } = {}) {
                     : "Moon below your horizon"}{" "}
                   — Earth blocks the sightline.
                 </p>
-              ) : null}
+              ) : (
+                <div aria-hidden="true" className="hidden h-4 lg:block" />
+              )}
               <div>
                 <p className="mb-1 text-[0.68rem] font-semibold tracking-widest text-muted uppercase">
                   Model view
