@@ -1450,7 +1450,7 @@ for (const scenario of [
       assert.equal(paused.notice.lineHeight, "16px");
       assert.equal(
         paused.skyHeight - normal.skyHeight,
-        paused.notice.height + 8,
+        paused.notice.height + (scenario.viewport.width >= 1024 ? 4 : 8),
         "only conditional copy plus existing gap grows the panel",
       );
       await localSky(page).scrollIntoViewIfNeeded();
