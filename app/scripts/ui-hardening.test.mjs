@@ -65,6 +65,40 @@ test(
     assert.equal(await h.count(), 0);
   },
 );
+test(
+  "sky grid framing is independent of the bodies and responds to user zoom",
+  { timeout: 60000 },
+  async (t) => {
+    const { page } = await open(t, { viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(() => {
+      const proto = CanvasRenderingContext2D.prototype,
+        ellipse = proto.ellipse;
+      proto.ellipse = function (...args) {
+        if (this.canvas.closest("[data-local-horizon]"))
+          this.canvas.dataset.frame = JSON.stringify(args.slice(0, 3));
+        return ellipse.apply(this, args);
+      };
+    });
+    await page.goto(
+      base +
+        "/sun-moon-paths/?lat=54.094&lon=-4.767&date=2026-12-13&time=16:57",
+    );
+    const h = page.locator("[data-local-horizon]");
+    await h.getByText("+14.8°").waitFor();
+    const canvas = h.locator("canvas");
+    const frame = () => canvas.evaluate((el) => JSON.parse(el.dataset.frame));
+    const start = await frame();
+    await page.locator("#mean-solar-time").fill("02:00");
+    await h.getByText("−54.5°").waitFor();
+    assert.deepEqual(await frame(), start);
+    await h.getByRole("button", { name: "Zoom in" }).click();
+    await h.getByText("120%").waitFor();
+    assert.ok((await frame())[2] > start[2]);
+    await canvas.press("0");
+    await h.getByText("100%").waitFor();
+    assert.deepEqual(await frame(), start);
+  },
+);
 const previousAuth = process.env.VITE_AUTH_ENABLED;
 const previousDatabase = process.env.DATABASE_URL;
 let server;

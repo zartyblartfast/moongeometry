@@ -6,6 +6,7 @@ export type View = {
 };
 type Options = View & {
   data: ReturnType<typeof directions>;
+  zoom: number;
   key: string;
   active: Body;
   showDome: boolean;
@@ -16,7 +17,7 @@ const rad = Math.PI / 180,
 type Point = number[];
 export function drawHorizon(
   c: HTMLCanvasElement,
-  { data, key, active, showDome, trails, yaw, tilt, mode }: Options,
+  { data, key, active, showDome, trails, yaw, tilt, mode, zoom }: Options,
 ) {
   const ctx = c.getContext("2d")!;
   if (!ctx || c.clientWidth < 90 || c.clientHeight < 100) return;
@@ -42,22 +43,11 @@ export function drawHorizon(
     small = w < 490 || h < 295;
   const geo = data[1].geo;
   const visible = side ? [chosen] : data;
-  let top = Math.max(si, 0.39 * co),
-    bottom = si;
-  for (const b of visible) {
-    const q = (b.a - y) * rad,
-      dy = Math.cos(q) * si * Math.cos(b.h * rad) + co * Math.sin(b.h * rad);
-    top = Math.max(top, dy);
-    bottom = Math.max(bottom, -dy);
-  }
-  if (showDome) top = 1;
-  const R = Math.min(
-      (w - (small ? 66 : 98)) / 2,
-      (h - (small ? 68 : 92)) /
-        Math.max(showDome ? 1.2 : side ? 1.5 : 1.05, top + bottom),
-    ),
+  // Every projected unit direction lies inside this circle. Never reframe
+  // on a moving body: at 100% even a marker at the nadir stays in view.
+  const R = (Math.min(w - (small ? 48 : 62), h - 46) * zoom) / 2,
     cx = w / 2,
-    cy = h / 2 + (R * (top - bottom)) / 2;
+    cy = h / 2;
   const P = (a: number, r = 1, z = 0) => [
       cx + R * r * Math.sin((a - y) * rad),
       cy - R * (r * Math.cos((a - y) * rad) * si + z * co),
@@ -103,6 +93,7 @@ export function drawHorizon(
     weight = 500,
     optional = false,
   ) {
+    if (x < 0 || x > w || y < 0 || y > h) return false;
     ctx.font = `${weight} ${size}px Segoe UI, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -327,6 +318,10 @@ export function drawHorizon(
     ctx.restore();
     if (!above && b.id === "moon") dot([B[0] - 2, B[1] - 2], 1.6, "#91a5bd");
     ctx.globalAlpha = base;
+    if (B[0] < 0 || B[0] > w || B[1] < 0 || B[1] > h) {
+      ctx.globalAlpha = 1;
+      continue;
+    }
     const title = b.name;
     for (const [dx, dy] of side
       ? [

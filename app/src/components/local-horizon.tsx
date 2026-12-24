@@ -9,6 +9,9 @@ import {
   type Body,
 } from "@/lib/horizon";
 import { drawHorizon, type View } from "./horizon-canvas";
+const minZoom = 0.65,
+  maxZoom = 3;
+const scaled = (value: number) => Math.max(minZoom, Math.min(maxZoom, value));
 const home: View = { mode: "ob", yaw: 0, tilt: 28 };
 type Playback = "day" | "year";
 const control =
@@ -31,7 +34,24 @@ export function LocalHorizon({
   const key = hover || pinned;
   const canvas = useRef<HTMLCanvasElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const pointers = useRef(
+    new Map<number, { x: number; y: number; moved: boolean }>(),
+  );
+  useEffect(() => {
+    const c = canvas.current!;
+    function wheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey || !e.deltaY) return;
+      e.preventDefault();
+      const pixels =
+        e.deltaY *
+        (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? c.clientHeight : 1);
+      const factor = Math.exp(-Math.max(-200, Math.min(200, pixels)) * 0.0016);
+      setZoom((z) => scaled(z * factor));
+    }
+    c.addEventListener("wheel", wheel, { passive: false });
+    return () => c.removeEventListener("wheel", wheel);
+  }, []);
   const [running, play] = useState<Playback | null>(null),
     [trail, trace] = useState<Playback | null>(null);
   const end = useRef(0),
@@ -55,12 +75,20 @@ export function LocalHorizon({
   useLayoutEffect(() => {
     const c = canvas.current!;
     const render = () =>
-      drawHorizon(c, { ...view, active, key, data, showDome: dome, trails });
+      drawHorizon(c, {
+        ...view,
+        active,
+        key,
+        data,
+        showDome: dome,
+        trails,
+        zoom,
+      });
     render();
     const resize = new ResizeObserver(render);
     resize.observe(c);
     return () => resize.disconnect();
-  }, [view, active, key, data, dome, trails]);
+  }, [view, active, key, data, dome, trails, zoom]);
   // External clock changes (including Slide the Moon) must win over playback.
   useEffect(
     () =>
@@ -191,47 +219,124 @@ export function LocalHorizon({
           ⓘ
         </button>
       </div>
-      <canvas
-        ref={canvas}
-        aria-label="Local horizon. Drag or use arrow keys to rotate. Escape clears a highlighted angle."
-        tabIndex={0}
-        className="block w-full touch-none cursor-grab active:cursor-grabbing"
-        style={{ height: "clamp(255px, calc(100dvh - 470px), 660px)" }}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, y: e.clientY, moved: false };
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (!d) return;
-          const dx = e.clientX - d.x,
-            dy = e.clientY - d.y;
-          if (!d.moved && Math.hypot(dx, dy) < 4) return;
-          turn(dx * 0.45, dy * 0.35);
-          drag.current = { x: e.clientX, y: e.clientY, moved: true };
-        }}
-        onPointerUp={() => {
-          if (!drag.current?.moved) {
-            pin("");
-            highlight("");
-          }
-          drag.current = null;
-        }}
-        onLostPointerCapture={() => (drag.current = null)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            pin("");
-            highlight("");
-          }
-          if (e.key.startsWith("Arrow")) {
-            e.preventDefault();
-            turn(
-              e.key === "ArrowLeft" ? -5 : e.key === "ArrowRight" ? 5 : 0,
-              e.key === "ArrowUp" ? 5 : e.key === "ArrowDown" ? -5 : 0,
-            );
-          }
-        }}
-      />
+      <div className="relative">
+        <canvas
+          ref={canvas}
+          aria-label="Local horizon. Drag or use arrow keys to rotate. Use plus and minus to zoom, zero to reset. Escape clears a highlighted angle."
+          tabIndex={0}
+          className="block w-full touch-none cursor-grab active:cursor-grabbing"
+          style={{
+            height: "min(100vw, clamp(325px, calc(100svh - 350px), 820px))",
+          }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            const points = pointers.current;
+            points.set(e.pointerId, {
+              x: e.clientX,
+              y: e.clientY,
+              moved: false,
+            });
+            if (points.size > 1)
+              points.forEach((pt) => {
+                pt.moved = true;
+              });
+          }}
+          onPointerMove={(e) => {
+            const points = pointers.current,
+              d = points.get(e.pointerId);
+            if (!d) return;
+            const x = e.clientX,
+              y = e.clientY,
+              dx = x - d.x,
+              dy = y - d.y;
+            if (points.size === 2) {
+              const other = Array.from(points.values()).find((pt) => pt !== d)!;
+              const before = Math.hypot(d.x - other.x, d.y - other.y),
+                after = Math.hypot(x - other.x, y - other.y);
+              if (before > 8 && after > 8)
+                setZoom((z) => scaled((z * after) / before));
+            } else if (points.size === 1) {
+              if (!d.moved && Math.hypot(dx, dy) < 4) return;
+              turn(dx * 0.45, dy * 0.35);
+            }
+            points.set(e.pointerId, { x, y, moved: true });
+          }}
+          onPointerUp={(e) => {
+            const points = pointers.current;
+            if (points.get(e.pointerId)?.moved === false) {
+              pin("");
+              highlight("");
+            }
+            points.delete(e.pointerId);
+          }}
+          onPointerCancel={(e) => {
+            pointers.current.delete(e.pointerId);
+          }}
+          onLostPointerCapture={(e) => {
+            pointers.current.delete(e.pointerId);
+          }}
+          onKeyDown={(e) => {
+            if (
+              !e.ctrlKey &&
+              !e.metaKey &&
+              ["+", "=", "-", "0"].includes(e.key)
+            ) {
+              e.preventDefault();
+              const k = e.key;
+              setZoom((z) =>
+                k === "0" ? 1 : scaled(z * (k === "-" ? 1 / 1.2 : 1.2)),
+              );
+              return;
+            }
+            if (e.key === "Escape") {
+              pin("");
+              highlight("");
+            }
+            if (e.key.startsWith("Arrow")) {
+              e.preventDefault();
+              turn(
+                e.key === "ArrowLeft" ? -5 : e.key === "ArrowRight" ? 5 : 0,
+                e.key === "ArrowUp" ? 5 : e.key === "ArrowDown" ? -5 : 0,
+              );
+            }
+          }}
+        />
+        <div
+          role="group"
+          aria-label="Diagram zoom"
+          className="absolute right-1 top-1 flex items-center rounded-lg border border-white/15 bg-[#0c1626]/90 text-fg"
+        >
+          <button
+            type="button"
+            aria-label="Zoom out"
+            title="Zoom out"
+            className="size-8 text-lg disabled:opacity-40"
+            disabled={zoom <= minZoom}
+            onClick={() => setZoom((z) => scaled(z / 1.2))}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            aria-label="Reset zoom"
+            title="Reset zoom to 100%"
+            className="h-8 w-11 tabular-nums"
+            onClick={() => setZoom(1)}
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            title="Zoom in"
+            className="size-8 text-lg disabled:opacity-40"
+            disabled={zoom >= maxZoom}
+            onClick={() => setZoom((z) => scaled(z * 1.2))}
+          >
+            +
+          </button>
+        </div>
+      </div>
       <div className="text-center text-muted">
         {dome ? phaseOfDay(data[1].geo) + " · " : ""}
         {key
@@ -242,7 +347,7 @@ export function LocalHorizon({
             ? trail === "year"
               ? "Full daily paths"
               : "Paths since midnight"
-            : "Drag to rotate · Select an angle"}
+            : "Drag to rotate · Scroll or pinch to zoom"}
       </div>
       <div className="my-1 grid grid-cols-2 gap-1">
         {data.map((b) => (
@@ -338,6 +443,7 @@ export function LocalHorizon({
               play(null);
               trace(null);
               end.current = 0;
+              setZoom(1);
               setView(home);
               select("moon");
               pin("");
