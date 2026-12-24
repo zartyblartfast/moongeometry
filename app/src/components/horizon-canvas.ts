@@ -309,7 +309,7 @@ export function drawHorizon(
       ctx.globalAlpha = strength("alt");
       {
         // Keep the angular marker inside the projected foot, even at steep altitudes.
-        const radius = side ? 0.78 : Math.min(0.68, 0.79 * Math.cos(H));
+        const radius = side ? 0.34 : Math.min(0.29, 0.79 * Math.cos(H));
         const arc = sweep(0, alt, (q) =>
           P(a, radius * Math.cos(q * rad), radius * Math.sin(q * rad)),
         );
