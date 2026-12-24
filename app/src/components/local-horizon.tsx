@@ -77,6 +77,7 @@ export function LocalHorizon({
     const render = () =>
       drawHorizon(c, {
         ...view,
+        latitude: lat,
         active,
         key,
         data,
@@ -88,7 +89,7 @@ export function LocalHorizon({
     const resize = new ResizeObserver(render);
     resize.observe(c);
     return () => resize.disconnect();
-  }, [view, active, key, data, dome, trails, zoom]);
+  }, [view, active, key, data, dome, trails, zoom, lat]);
   // External clock changes (including Slide the Moon) must win over playback.
   useEffect(
     () =>
@@ -443,6 +444,19 @@ export function LocalHorizon({
           celestial sphere centred on you. The markers show directions on that
           sphere, not physical sizes or distances. The Sun is much farther away
           than the Moon.
+        </p>
+        <p>
+          <strong>Earth’s rotational direction.</strong> Earth spins eastward,
+          making the sky appear to sweep westward during the day. The arrow
+          shows only the part of Earth’s rotation about your local vertical,
+          viewed from above. It points counterclockwise in the Northern
+          Hemisphere and clockwise in the Southern Hemisphere. It does not
+          predict the compass motion of either body.
+        </p>
+        <p>
+          At the Equator, Earth’s axis lies in the horizontal plane, so there is
+          no turn about the vertical. This is true at every season, even when
+          the Sun passes overhead. The arrow shows direction, not speed.
         </p>
         <p>
           Turn clockwise from true north for azimuth, then look up or down from

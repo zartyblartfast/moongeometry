@@ -115,6 +115,92 @@ test(
     assert.deepEqual(await frame(), start);
   },
 );
+test(
+  "rotation indicator follows the disc, changes handedness and clears edge-on",
+  { timeout: 60000 },
+  async (t) => {
+    const { page } = await open(t, {
+      viewport: { width: 390, height: 844 },
+      touch: true,
+    });
+    await page.addInitScript(() => {
+      const proto = CanvasRenderingContext2D.prototype;
+      let points = [];
+      for (const method of [
+        "beginPath",
+        "moveTo",
+        "lineTo",
+        "stroke",
+        "clearRect",
+        "fillText",
+      ]) {
+        const original = proto[method];
+        proto[method] = function (...args) {
+          const c = this.canvas;
+          if (c.closest("[data-local-horizon]")) {
+            if (method === "clearRect") {
+              delete c.dataset.rotation;
+              delete c.dataset.equator;
+            }
+            if (method === "beginPath") points = [];
+            if (method === "moveTo" || method === "lineTo") points.push(args);
+            if (
+              method === "stroke" &&
+              this.strokeStyle === "#78dbc2" &&
+              points.length > 5
+            )
+              c.dataset.rotation = JSON.stringify(points);
+            if (method === "fillText" && args[0].startsWith("Equator ·"))
+              c.dataset.equator = "true";
+          }
+          return original.apply(this, args);
+        };
+      }
+    });
+    const canvas = page.locator("[data-local-horizon] canvas");
+    for (const lat of [54, -34, 0]) {
+      await page.goto(
+        `${base}/sun-moon-paths/?lat=${lat}&lon=0&date=2026-12-13&time=16:57`,
+      );
+      await page.waitForFunction(
+        () =>
+          document.querySelector("input[type=date]")?.value === "2026-12-13",
+      );
+      if (!lat) {
+        assert.equal(await canvas.getAttribute("data-equator"), "true");
+        assert.equal(await canvas.getAttribute("data-rotation"), null);
+        continue;
+      }
+      const angle = () =>
+        canvas.evaluate((c) => {
+          const points = JSON.parse(c.dataset.rotation),
+            a = points[0],
+            b = points.at(-1),
+            x = c.clientWidth / 2,
+            y = c.clientHeight / 2;
+          return {
+            start: a,
+            sign: Math.sign((a[0] - x) * (b[1] - y) - (a[1] - y) * (b[0] - x)),
+          };
+        });
+      const initial = await angle();
+      assert.equal(initial.sign, -Math.sign(lat));
+      await canvas.press("ArrowLeft");
+      await page.waitForFunction((start) => {
+        const s = document.querySelector("[data-local-horizon] canvas").dataset
+          .rotation;
+        return s && JSON.parse(s)[0][0] !== start;
+      }, initial.start[0]);
+      assert.equal((await angle()).sign, initial.sign);
+      await page.getByRole("button", { name: "Side", exact: true }).tap();
+      await page.waitForFunction(
+        () =>
+          !document.querySelector("[data-local-horizon] canvas").dataset
+            .rotation,
+      );
+    }
+  },
+);
 const previousAuth = process.env.VITE_AUTH_ENABLED;
 const previousDatabase = process.env.DATABASE_URL;
 let server;

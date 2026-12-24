@@ -7,6 +7,7 @@ export type View = {
 type Options = View & {
   data: ReturnType<typeof directions>;
   zoom: number;
+  latitude: number;
   key: string;
   active: Body;
   showDome: boolean;
@@ -17,7 +18,18 @@ const rad = Math.PI / 180,
 type Point = number[];
 export function drawHorizon(
   c: HTMLCanvasElement,
-  { data, key, active, showDome, trails, yaw, tilt, mode, zoom }: Options,
+  {
+    data,
+    key,
+    active,
+    showDome,
+    trails,
+    yaw,
+    tilt,
+    mode,
+    zoom,
+    latitude,
+  }: Options,
 ) {
   const ctx = c.getContext("2d")!;
   if (!ctx || c.clientWidth < 90 || c.clientHeight < 100) return;
@@ -342,4 +354,111 @@ export function drawHorizon(
   dot(O, 7, "#0c1626");
   dot(O, 4, "#8ce7d0");
   if (!small) text("You", [cx, cy + 17], "#9debd6", 12, 550, true);
+  // The local vertical component of Earth's angular velocity is Ω sin φ.
+  // A ring seen edge-on has no visible handedness. Place the cue last so
+  // the compass, moving bodies and their labels get priority.
+  if (side || p <= 7) return;
+  const ink = "#78dbc2",
+    font = w < 330 ? 10 : small ? 11 : 12;
+  const blocked = [
+    ...occupied,
+    ...visible.map((b) => [
+      ...P(b.a, Math.cos(b.h * rad), Math.sin(b.h * rad)),
+      13,
+    ]),
+  ];
+  function clear(x: number, v: number, dx: number, dy: number) {
+    return (
+      x >= dx &&
+      x <= w - dx &&
+      v >= dy &&
+      v <= h - dy &&
+      !blocked.some(
+        ([bx, by, r]) =>
+          Math.abs(x - bx) < dx + r && Math.abs(v - by) < dy + 13,
+      )
+    );
+  }
+  if (latitude === 0) {
+    const note = "Equator · Axis along horizon";
+    ctx.font = `500 ${font}px Segoe UI, sans-serif`;
+    const half = ctx.measureText(note).width / 2 + 4;
+    for (const [x, v] of [
+      [cx, h - 14],
+      [cx, 14],
+      [w - half - 4, h - 14],
+      [half + 4, h - 14],
+      [cx, h - 40],
+      [cx, 40],
+      [cx, h - 64],
+    ])
+      if (clear(x, v, half, 11)) {
+        text(note, [x, v], ink, font, 500);
+        break;
+      }
+    return;
+  }
+  const label = "Earth’s rotational";
+  ctx.font = `550 ${font}px Segoe UI, sans-serif`;
+  const half = ctx.measureText(label).width / 2 + 5;
+  // Follow the SE quadrant as the camera turns. If this sector is busy,
+  // try the other intercardinal sectors, then shorter arcs. Never scale the disc.
+  for (const span of [18, 12, 9])
+    for (const bearing of [
+      135, 225, 45, 315, 150, 210, 120, 240, 30, 330, 60, 300, 20, 70, 110, 160,
+      200, 250, 290, 340, 25, 65, 115, 155, 205, 245, 295, 335,
+    ]) {
+      const step = Math.sign(latitude) * span;
+      const arc = sweep(bearing + step, bearing - step, (a) => {
+        const t = (a - y) * rad;
+        return [cx + (R + 13) * Math.sin(t), cy - (R * si + 13) * Math.cos(t)];
+      });
+      if (!arc.every(([x, v]) => clear(x, v, 7, 6))) continue;
+      const tip = arc.at(-1)!,
+        tail = arc.at(-2)!;
+      const angle = Math.atan2(tip[1] - tail[1], tip[0] - tail[0]);
+      const wing = (delta: number) => [
+        tip[0] - 9 * Math.cos(angle + delta),
+        tip[1] - 9 * Math.sin(angle + delta),
+      ];
+      const [ax, ay] = arc[Math.floor(arc.length / 2)];
+      const sx = Math.sign(ax - cx),
+        sy = Math.sign(ay - cy);
+      // Keep the entire upright label outside the projected ellipse and
+      // away from the arrowhead, even when the camera is almost overhead.
+      for (const [dx, dy] of [
+        [half * 0.64, 33],
+        [half + 10, 12],
+        [half * 0.35, 43],
+        [0, 51],
+        [half + 17, 28],
+        [half + 27, 0],
+        [0, 65],
+        [half, 46],
+        [half + 18, 55],
+        [half + 32, 40],
+      ]) {
+        const x = Math.max(half + 3, Math.min(w - half - 3, ax + sx * dx)),
+          v = Math.max(21, Math.min(h - 21, ay + sy * dy));
+        if (!clear(x, v, half, 19)) continue;
+        if (
+          Math.hypot(
+            Math.max(0, Math.abs(x - cx) - half) / R,
+            Math.max(0, Math.abs(v - cy) - 17) / (R * si),
+          ) <= 1
+        )
+          continue;
+        if (
+          arc.some(
+            ([i, j]) => Math.abs(i - x) < half + 5 && Math.abs(j - v) < 23,
+          )
+        )
+          continue;
+        path(arc, ink, 1.9);
+        path([wing(0.44), tip, wing(-0.44)], ink, 1, [], ink);
+        text(label, [x, v - 7], ink, font, 550);
+        text("direction", [x, v + 7], ink, font, 550);
+        return;
+      }
+    }
 }
