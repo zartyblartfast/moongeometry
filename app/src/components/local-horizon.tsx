@@ -173,52 +173,102 @@ export function LocalHorizon({
       data-local-horizon
       className="min-w-0 rounded-xl bg-[#0c1626] p-1 text-xs text-fg"
     >
-      <div className="flex flex-wrap items-center justify-center">
-        {(["ob", "topview", "side"] as const).map((mode, i) => (
+      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
+        <div className="flex flex-wrap items-center justify-center">
+          {(["ob", "topview", "side"] as const).map((mode, i) => (
+            <button
+              type="button"
+              key={mode}
+              className={control}
+              aria-pressed={mode === view.mode}
+              onClick={() => {
+                setView({ ...home, mode });
+                pin("");
+                highlight("");
+              }}
+            >
+              {["Oblique", "Above", "Side"][i]}
+            </button>
+          ))}
           <button
             type="button"
-            key={mode}
             className={control}
-            aria-pressed={mode === view.mode}
+            aria-pressed={dome}
+            onClick={() => setDome(!dome)}
+          >
+            Sky Grid
+          </button>
+          {dome && (
+            <button
+              type="button"
+              className={control}
+              aria-pressed={paths}
+              disabled={split}
+              onClick={() => setPaths(!paths)}
+            >
+              Paths
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="About Sun and Moon paths"
+            className={control}
             onClick={() => {
-              setView({ ...home, mode });
-              pin("");
-              highlight("");
+              play(null);
+              dialog.current?.showModal();
             }}
           >
-            {["Oblique", "Above", "Side"][i]}
+            ⓘ
           </button>
-        ))}
-        <button
-          type="button"
-          className={control}
-          aria-pressed={dome}
-          onClick={() => setDome(!dome)}
-        >
-          Sky Grid
-        </button>
-        {dome && (
-          <button
-            type="button"
-            className={control}
-            aria-pressed={paths}
-            disabled={split}
-            onClick={() => setPaths(!paths)}
+        </div>
+        {split ? (
+          <p className="p-2 text-muted">
+            Set the time again to restore observed playback and paths.
+          </p>
+        ) : (
+          <div
+            role="group"
+            aria-label="Playback and reset"
+            className="flex flex-wrap items-center justify-center rounded-lg bg-white/5"
           >
-            Paths
-          </button>
+            <button
+              type="button"
+              className={control + " min-w-[5.25rem]"}
+              aria-pressed={running === "day"}
+              onClick={() => toggle("day")}
+            >
+              {running === "day" ? "Pause time" : "Play time"}
+            </button>
+            <button
+              type="button"
+              className={control + " min-w-[7.5rem]"}
+              aria-pressed={running === "year"}
+              onClick={() => toggle("year")}
+            >
+              {running === "year"
+                ? "Pause year"
+                : trail === "year" && end.current > instant
+                  ? "Resume year"
+                  : "Year · same time"}
+            </button>
+            <button
+              type="button"
+              className={control}
+              onClick={() => {
+                play(null);
+                trace(null);
+                end.current = 0;
+                setZoom(1);
+                setView(home);
+                select("moon");
+                pin("");
+                highlight("");
+              }}
+            >
+              Reset view
+            </button>
+          </div>
         )}
-        <button
-          type="button"
-          aria-label="About Sun and Moon paths"
-          className={control}
-          onClick={() => {
-            play(null);
-            dialog.current?.showModal();
-          }}
-        >
-          ⓘ
-        </button>
       </div>
       <div className="relative">
         <canvas
@@ -315,6 +365,12 @@ export function LocalHorizon({
               : "Paths since midnight"
             : "Drag to rotate · Scroll or pinch to zoom"}
       </div>
+      {trail === "year" && !split && (
+        <p className="pb-1 text-center text-muted">
+          Fixed at {formatClock(instant, lon)} mean solar time · One day per
+          step
+        </p>
+      )}
       <div className="my-1 grid grid-cols-2 gap-1">
         {data.map((b) => (
           <div
@@ -376,56 +432,6 @@ export function LocalHorizon({
           </div>
         ))}
       </div>
-      {split ? (
-        <p className="p-2 text-muted">
-          Set the time again to restore observed playback and paths.
-        </p>
-      ) : (
-        <div className="flex flex-wrap items-center justify-center">
-          <button
-            type="button"
-            className={control}
-            aria-pressed={running === "day"}
-            onClick={() => toggle("day")}
-          >
-            {running === "day" ? "Pause time" : "Play time"}
-          </button>
-          <button
-            type="button"
-            className={control}
-            aria-pressed={running === "year"}
-            onClick={() => toggle("year")}
-          >
-            {running === "year"
-              ? "Pause year"
-              : trail === "year" && end.current > instant
-                ? "Resume year"
-                : "Year · same time"}
-          </button>
-          <button
-            type="button"
-            className={control}
-            onClick={() => {
-              play(null);
-              trace(null);
-              end.current = 0;
-              setZoom(1);
-              setView(home);
-              select("moon");
-              pin("");
-              highlight("");
-            }}
-          >
-            Reset view
-          </button>
-        </div>
-      )}
-      {trail === "year" && !split && (
-        <p className="pb-1 text-center text-muted">
-          Fixed at {formatClock(instant, lon)} mean solar time · One day per
-          step
-        </p>
-      )}
       <dialog
         ref={dialog}
         aria-label="Reading the local horizon"
