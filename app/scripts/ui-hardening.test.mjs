@@ -91,11 +91,27 @@ test(
     await page.locator("#mean-solar-time").fill("02:00");
     await h.getByText("−54.5°").waitFor();
     assert.deepEqual(await frame(), start);
-    await h.getByRole("button", { name: "Zoom in" }).click();
-    await h.getByText("120%").waitFor();
+    assert.equal(
+      await h.getByRole("group", { name: "Diagram zoom" }).count(),
+      0,
+    );
+    await canvas.press("+");
+    await page.waitForFunction(
+      (radius) =>
+        JSON.parse(
+          document.querySelector("[data-local-horizon] canvas").dataset.frame,
+        )[2] > radius,
+      start[2],
+    );
     assert.ok((await frame())[2] > start[2]);
     await canvas.press("0");
-    await h.getByText("100%").waitFor();
+    await page.waitForFunction(
+      (radius) =>
+        JSON.parse(
+          document.querySelector("[data-local-horizon] canvas").dataset.frame,
+        )[2] === radius,
+      start[2],
+    );
     assert.deepEqual(await frame(), start);
   },
 );

@@ -301,41 +301,6 @@ export function LocalHorizon({
             }
           }}
         />
-        <div
-          role="group"
-          aria-label="Diagram zoom"
-          className="absolute right-1 top-1 flex items-center rounded-lg border border-white/15 bg-[#0c1626]/90 text-fg"
-        >
-          <button
-            type="button"
-            aria-label="Zoom out"
-            title="Zoom out"
-            className="size-8 text-lg disabled:opacity-40"
-            disabled={zoom <= minZoom}
-            onClick={() => setZoom((z) => scaled(z / 1.2))}
-          >
-            −
-          </button>
-          <button
-            type="button"
-            aria-label="Reset zoom"
-            title="Reset zoom to 100%"
-            className="h-8 w-11 tabular-nums"
-            onClick={() => setZoom(1)}
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            title="Zoom in"
-            className="size-8 text-lg disabled:opacity-40"
-            disabled={zoom >= maxZoom}
-            onClick={() => setZoom((z) => scaled(z * 1.2))}
-          >
-            +
-          </button>
-        </div>
       </div>
       <div className="text-center text-muted">
         {dome ? phaseOfDay(data[1].geo) + " · " : ""}
