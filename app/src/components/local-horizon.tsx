@@ -469,11 +469,10 @@ export function LocalHorizon({
         <p>
           Turn clockwise from true north for azimuth, then look up or down from
           the horizon for altitude. Select a measurement to highlight it. Side
-          view shows both bodies but measures only the selected one. Select Moon
-          or Sun below the diagram to switch. The other marker shows height
-          above or below the horizon, but its angle on screen can be misleading
-          because it is projected from a different direction. Below-horizon
-          markers fade but remain visible.
+          view shows both sightlines and vertical guides. Only the shaded angle
+          gives the true altitude in this view. Select Moon or Sun below the
+          diagram to switch. The other sightline can look steeper because it is
+          viewed at an angle. Below-horizon markers fade but remain visible.
         </p>
         <p>
           Play time advances the clock two minutes at a time. Year · same time

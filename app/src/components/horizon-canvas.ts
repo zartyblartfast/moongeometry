@@ -313,9 +313,9 @@ export function drawHorizon(
         } else dot(tip, 2, col);
       }
     }
-    if (!above && (!side || on)) {
+    if (!above) {
       ctx.globalAlpha = strength("alt");
-      {
+      if (!side || on) {
         // Keep the angular marker inside the projected foot, even at steep altitudes.
         const radius = side ? 0.34 : Math.min(0.29, 0.79 * Math.cos(H));
         const arc = sweep(0, alt, (q) =>
@@ -330,7 +330,8 @@ export function drawHorizon(
         );
         path([O, side ? arc[0] : F], col + "aa", 1);
       }
-      if (!side) path([F, B], col, 1.7, [3, 4]);
+      if (side && !on) ctx.globalAlpha *= 0.8;
+      path([F, B], col, 1.7, [3, 4]);
       path([O, B], col, on ? 2.2 : 1.6, alt < 0 ? [7, 4] : []);
     }
     const depth = Math.min(1, Math.max(0, -alt / 15));

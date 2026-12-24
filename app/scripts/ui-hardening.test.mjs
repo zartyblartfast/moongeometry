@@ -270,7 +270,7 @@ test(
   },
 );
 test(
-  "side view projects both bodies but measures only the selected altitude",
+  "side view draws both sightlines and vertical guides with one selected altitude",
   { timeout: 60000 },
   async (t) => {
     const { page } = await open(t);
@@ -294,10 +294,14 @@ test(
               frame.labels.push(args[0]);
             if (
               method === "stroke" &&
-              [1.6, 2.2].includes(Number(this.lineWidth.toFixed(1))) &&
+              [1.6, 1.7, 2.2].includes(Number(this.lineWidth.toFixed(1))) &&
               ["#ffca6d", "#e1edff"].includes(this.strokeStyle)
             )
-              frame.rays.push(this.strokeStyle);
+              frame.rays.push([
+                this.strokeStyle,
+                Number(this.lineWidth.toFixed(1)),
+                this.getLineDash(),
+              ]);
           }
           return original.apply(this, args);
         };
@@ -324,7 +328,15 @@ test(
         );
         const f = await page.evaluate(() => window.sideFrame);
         assert.deepEqual(f.labels.sort(), ["Moon", "Sun"]);
-        assert.deepEqual(f.rays, [moon ? "#e1edff" : "#ffca6d"]);
+        const sun = "#ffca6d",
+          lunar = "#e1edff";
+        const [other, selected] = moon ? [sun, lunar] : [lunar, sun];
+        assert.deepEqual(f.rays, [
+          [other, 1.7, [3, 4]],
+          [other, 1.6, moon ? [7, 4] : []],
+          [selected, 1.7, [3, 4]],
+          [selected, 2.2, moon ? [] : [7, 4]],
+        ]);
         assert.equal(f.markers.length, 2);
         const [[x, y], [X, Y]] = f.markers;
         assert.ok(X > 0 && x < X);
