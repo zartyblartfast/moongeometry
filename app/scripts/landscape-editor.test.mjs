@@ -160,7 +160,7 @@ async function open(
   const expectedTime = new URL(url, base).searchParams.get("time") ?? "20:00";
   await page.waitForFunction(
     (expectedTime) =>
-      document.querySelector('input[type="time"]')?.value === expectedTime &&
+      document.querySelector('#mean-solar-time')?.value === expectedTime &&
       document.querySelector('[title^="IANA zone:"]'),
     expectedTime,
   );
@@ -197,7 +197,7 @@ async function snapshot(page, name) {
         n.querySelector("[data-sky-horizon]") &&
         n.getBoundingClientRect().height > 10,
     );
-    const clock = document.querySelector('input[type="time"]');
+    const clock = document.querySelector('#mean-solar-time');
     const lat = [...document.querySelectorAll('input[type="range"]')].find(
       (n) => n.closest("label")?.textContent.startsWith("Latitude"),
     );
@@ -356,7 +356,7 @@ async function visibleComparison(page) {
     ).parentElement;
     const nodes = [
       stage,
-      document.querySelector('input[type="time"]').parentElement,
+      document.querySelector('#mean-solar-time').parentElement,
       document.querySelector("#observer-latitude").closest("label"),
       ...[...section.querySelectorAll("p")].filter((n) =>
         n.textContent.startsWith("The Moon is"),
@@ -506,7 +506,8 @@ test(
     }
     for (const hour of ["23", "20"]) {
       await time(page).click({ position: { x: 16, y: 18 } });
-      await time(page).pressSequentially(hour);
+      await page.getByLabel("Hours", { exact: true }).fill(hour);
+      await page.getByRole("button", { name: "Set time", exact: true }).click();
       await page.waitForFunction(
         (hour) =>
           new URLSearchParams(location.search).get("time") === hour + ":00",
@@ -531,7 +532,9 @@ test(
     assert.equal(after.stats, before.stats);
     await time(page).focus();
     await time(page).press("Home");
-    await time(page).pressSequentially("23");
+    await time(page).press("Enter");
+    await page.getByLabel("Hours", { exact: true }).fill("23");
+    await page.getByRole("button", { name: "Set time", exact: true }).click();
     await page.waitForFunction(
       () => new URLSearchParams(location.search).get("time") === "23:00",
     );
@@ -569,7 +572,7 @@ test(
   "focused primary edits survive every responsive boundary without changing the observation or remounting diagrams",
   { timeout: 90_000, skip: baselineOnly },
   async (t) => {
-    const page = await open(t, { cameraProbe: true });
+    const page = await open(t, { cameraProbe: true, touch: false });
     await disclosure(page).click();
     const canvas = await page
       .locator("[data-share-orbit-scene] canvas")
@@ -700,7 +703,7 @@ test(
         callsBeforeResize,
         "reflow does not recalculate snapshots or paths",
       );
-      assert.equal(await page.locator('input[type="time"]').count(), 1);
+      assert.equal(await page.locator('#mean-solar-time').count(), 1);
       assert.equal(await page.locator('input[type="date"]').count(), 1);
       assert.equal(await page.locator('input[type="range"]').count(), 4);
       assert.equal(
@@ -949,7 +952,7 @@ test(
   async (t) => {
     const page = await open(t);
     await disclosure(page).click();
-    assert.equal(await page.locator('main input[type="time"]').count(), 1);
+    assert.equal(await page.locator('main #mean-solar-time').count(), 1);
     assert.equal(await page.locator('main input[type="date"]').count(), 1);
     assert.equal(await page.locator('main input[type="range"]').count(), 4);
     assert.equal(await page.locator('main input[type="search"]').count(), 1);
@@ -1022,7 +1025,7 @@ test(
     await page.getByRole("link", { name: "Moon Geometry", exact: true }).click();
     await page.waitForFunction(
       () =>
-        document.querySelector('input[type="time"]')?.value === "20:00" &&
+        document.querySelector('#mean-solar-time')?.value === "20:00" &&
         window.__layoutListeners.size === 1,
     );
     evidence.states.push({
@@ -1074,7 +1077,7 @@ test(
     const clock = await time(page).inputValue();
     await spin.click();
     await page.waitForFunction(
-      (clock) => document.querySelector('input[type="time"]').value !== clock,
+      (clock) => document.querySelector('#mean-solar-time').value !== clock,
       clock,
     );
     await spin.click();

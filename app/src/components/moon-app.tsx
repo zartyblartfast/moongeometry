@@ -1,3 +1,4 @@
+import { SolarTimeDialog } from "./solar-time-dialog";
 import { LocalHorizon } from "./local-horizon";
 import {
   useEffect,
@@ -179,6 +180,17 @@ export function MoonApp({ pathsPage = false }: { pathsPage?: boolean } = {}) {
     useState<HTMLButtonElement | null>(null);
   const [explainTab, setExplainTab] = useState<ExplainTab>("summary");
   const [orbitInfoOpen, setOrbitInfoOpen] = useState(false);
+  const [touchClock, setTouchClock] = useState(false);
+  const [editingTime, setEditingTime] = useState<string | null>(null);
+  useEffect(() => {
+    const media = window.matchMedia(
+      "(pointer: coarse) and (max-width: 1023px)",
+    );
+    const sync = () => setTouchClock(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const [manualOpen, setManualOpen] = useState(false);
   const [shortLandscape, setShortLandscape] = useState(false);
   const landscapeEditor = !pathsPage && manualOpen && shortLandscape;
@@ -501,15 +513,29 @@ export function MoonApp({ pathsPage = false }: { pathsPage?: boolean } = {}) {
     <>
       <div className="observation-time flex flex-col gap-0.5 text-sm text-muted lg:col-span-2">
         <label htmlFor="mean-solar-time">Mean solar time</label>
-        <input
-          id="mean-solar-time"
-          type="time"
-          value={editableTime}
-          onChange={(e) => onTime(e.target.value)}
-          onBlur={() => setTimeDraft(null)}
-          suppressHydrationWarning
-          className="min-h-9 rounded-lg bg-surface-2 px-3 text-fg"
-        />
+        {touchClock ? (
+          <input
+            id="mean-solar-time"
+            type="button"
+            aria-haspopup="dialog"
+            value={timeInputValue(instant, lon)}
+            onClick={() => {
+              setPlaying("none");
+              setEditingTime(timeInputValue(instant, lon));
+            }}
+            className="min-h-9 w-full rounded-lg bg-surface-2 px-3 text-left text-fg tabular-nums"
+          />
+        ) : (
+          <input
+            id="mean-solar-time"
+            type="time"
+            value={editableTime}
+            onChange={(e) => onTime(e.target.value)}
+            onBlur={() => setTimeDraft(null)}
+            suppressHydrationWarning
+            className="min-h-9 rounded-lg bg-surface-2 px-3 text-fg"
+          />
+        )}
         <TimeScrubber minute={scrubberMinute} onChange={onTimeScrub} />
         <span className="text-xs text-muted">
           {formatUtcMomentLine(instant, lon)}
@@ -624,7 +650,11 @@ export function MoonApp({ pathsPage = false }: { pathsPage?: boolean } = {}) {
             aria-label="Sun and Moon paths"
             className="rounded-card bg-surface p-2"
           >
-            <LocalHorizon sky={sky} midnight={midnight} />
+            <LocalHorizon
+              editingTime={editingTime !== null}
+              sky={sky}
+              midnight={midnight}
+            />
             <p className="mt-1 text-center text-xs text-muted">
               Angles show directions from your location. Distances and object
               sizes are not to scale.
@@ -980,6 +1010,16 @@ export function MoonApp({ pathsPage = false }: { pathsPage?: boolean } = {}) {
           </section>
         )}
       </main>
+      {editingTime !== null && (
+        <SolarTimeDialog
+          initial={editingTime}
+          close={() => setEditingTime(null)}
+          apply={(value) => {
+            onTime(value);
+            setEditingTime(null);
+          }}
+        />
+      )}
       {explainTrigger ? (
         <ExplainPanel
           returnFocusTo={explainTrigger}

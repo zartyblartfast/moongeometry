@@ -161,7 +161,7 @@ try {
       elements.slice(0, 3).map((element) => element.value),
     );
     const expectedDate = await page.locator('input[type="date"]').inputValue();
-    const expectedTime = await page.locator('input[type="time"]').inputValue();
+    const expectedTime = await page.locator('#mean-solar-time').inputValue();
     const sharedUrl = page.url();
     const params = new URL(sharedUrl).searchParams;
     assert.deepEqual([...params.keys()].sort(), ["date", "lat", "lon", "time"]);
@@ -183,7 +183,7 @@ try {
       expectedDate,
     );
     assert.equal(
-      await sharedPage.locator('input[type="time"]').inputValue(),
+      await sharedPage.locator('#mean-solar-time').inputValue(),
       expectedTime,
     );
     await sharedContext.close();

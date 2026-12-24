@@ -201,6 +201,74 @@ test(
     }
   },
 );
+test(
+  "mobile solar time accepts only confirmed 24-hour edits across rotation",
+  { timeout: 90000 },
+  async (t) => {
+    const { page } = await open(t, {
+      viewport: { width: 390, height: 844 },
+      touch: true,
+    });
+    for (const route of ["/", "/sun-moon-paths/"]) {
+      await page.goto(
+        base + route + "?lat=54.094&lon=-4.767&date=2026-12-13&time=22:12",
+      );
+      await page.waitForFunction(
+        () => document.querySelector("#mean-solar-time")?.value === "22:12",
+      );
+      await page.locator(".place-time-panel button[aria-expanded=false]").tap();
+      const clock = page.locator("#mean-solar-time");
+      await clock.tap();
+      const d = page.locator("dialog[open]");
+      assert.equal(await d.count(), 1, "touch opens the in-app clock");
+      const button = (name) => d.getByRole("button", { name, exact: true });
+      const hours = d.getByLabel("Hours", { exact: true }),
+        minutes = d.getByLabel("Minutes", { exact: true });
+      await button("Increase hours").tap();
+      assert.equal(await hours.inputValue(), "23");
+      await button("Increase hours").tap();
+      assert.equal(await hours.inputValue(), "00");
+      await button("Cancel").tap();
+      assert.equal(await clock.inputValue(), "22:12");
+      await clock.tap();
+      await hours.fill("24");
+      assert.ok(await button("Set time").isDisabled());
+      await hours.fill("07");
+      await minutes.fill("60");
+      assert.ok(await button("Set time").isDisabled());
+      await minutes.fill("09");
+      for (const [width, height] of [
+        [320, 568],
+        [844, 340],
+        [915, 412],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(140);
+        for (const label of ["Cancel", "Set time"]) {
+          const r = await button(label).boundingBox();
+          assert.ok(
+            r.x >= 0 &&
+              r.y >= 0 &&
+              r.x + r.width <= width &&
+              r.y + r.height <= height,
+          );
+        }
+      }
+      assert.equal(await hours.inputValue(), "07");
+      await button("Set time").tap();
+      await page.waitForFunction(
+        () => new URL(location.href).searchParams.get("time") === "07:09",
+      );
+      assert.equal(await clock.inputValue(), "07:09");
+      assert.equal(new URL(page.url()).searchParams.get("date"), "2026-12-13");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload();
+      await page.waitForFunction(
+        () => document.querySelector("#mean-solar-time")?.value === "07:09",
+      );
+    }
+  },
+);
 const previousAuth = process.env.VITE_AUTH_ENABLED;
 const previousDatabase = process.env.DATABASE_URL;
 let server;
@@ -322,7 +390,7 @@ async function open(
   await page.goto(base + "/" + query);
   await page.waitForFunction(
     () =>
-      document.querySelector('input[type="time"]')?.value === "21:00" &&
+      document.querySelector("#mean-solar-time")?.value === "21:00" &&
       document.querySelector('[title="IANA zone: Europe/London"]'),
   );
   if (touch)
@@ -463,7 +531,7 @@ test(
       .getByRole("button", { name: "June full Moon", exact: true })
       .click();
     await page.waitForFunction(
-      () => document.querySelector('input[type="time"]').value === "22:00",
+      () => document.querySelector("#mean-solar-time").value === "22:00",
     );
     assert.equal(
       await time.inputValue(),
@@ -481,7 +549,7 @@ test(
     await page.waitForFunction(
       () =>
         document.querySelector('[title="IANA zone: Europe/London"]') &&
-        document.querySelector('input[type="time"]').value === "23:59",
+        document.querySelector("#mean-solar-time").value === "23:59",
     );
     assert.equal(page.url(), shared, "shared mean-solar URL survives reload");
   },
@@ -753,8 +821,11 @@ test(
   async (t) => {
     const { page } = await open(t, {
       viewport: { width: 390, height: 844 },
-      touch: true,
+      touch: false, // Incomplete native segments only exist on keyboard devices.
     });
+    await page
+      .locator('.place-time-panel button[aria-expanded="false"]')
+      .click();
     const time = await clearHour(page);
     const scrubber = page.getByRole("slider", {
       name: "Scrub mean solar time through the selected day",
@@ -793,7 +864,7 @@ test(
     await page.getByRole("button", { name: "Spin Earth", exact: true }).click();
     await clearHour(page);
     await page.waitForFunction(() =>
-      /^\d\d:\d\d$/.test(document.querySelector('input[type="time"]').value),
+      /^\d\d:\d\d$/.test(document.querySelector("#mean-solar-time").value),
     );
     await page.getByRole("button", { name: "Spin Earth", exact: true }).click();
     const finalClock = await time.inputValue();
@@ -813,7 +884,7 @@ test(
       exact: true,
     });
     assert.equal(
-      await region.locator('input[type="time"]').count(),
+      await region.locator("#mean-solar-time").count(),
       1,
       "only mean solar time is editable",
     );
@@ -1379,7 +1450,7 @@ test(
       .click();
     await page.waitForFunction(
       () =>
-        document.querySelector('input[type="time"]')?.value === "21:00" &&
+        document.querySelector("#mean-solar-time")?.value === "21:00" &&
         document.querySelector('[title="IANA zone: Europe/London"]'),
     );
     const params = new URL(page.url()).searchParams;

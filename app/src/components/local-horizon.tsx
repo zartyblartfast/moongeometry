@@ -19,7 +19,9 @@ const control =
 export function LocalHorizon({
   sky,
   midnight,
+  editingTime,
 }: {
+  editingTime: boolean;
   sky: Parameters<typeof directions>[0];
   midnight: number;
 }) {
@@ -122,7 +124,7 @@ export function LocalHorizon({
     play(which);
   }
   useEffect(() => {
-    if (!running) return;
+    if (!running || editingTime) return;
     const timer = setInterval(
       () => {
         const state = useMoon.getState();
@@ -149,7 +151,7 @@ export function LocalHorizon({
       running === "year" ? 160 : 90,
     );
     return () => clearInterval(timer);
-  }, [running, lat, lon]);
+  }, [running, lat, lon, editingTime]);
   function turn(dx: number, dy: number) {
     setView((v) => ({
       mode: "free",

@@ -41,7 +41,13 @@ try {
       // At the equator these moments put the Moon on opposite sides of the horizon.
       const outcomes = new Set();
       for (const time of ["00:00", "12:00"]) {
-        await page.getByLabel("Mean solar time", { exact: true }).fill(time);
+        const clock = page.locator("#mean-solar-time");
+        if ((await clock.getAttribute("type")) === "button") {
+          await clock.click();
+          await page.getByLabel("Hours", { exact: true }).fill(time.slice(0, 2));
+          await page.getByLabel("Minutes", { exact: true }).fill(time.slice(3));
+          await button("Set time").click();
+        } else await clock.fill(time);
         await page.waitForFunction(
           (t) => new URLSearchParams(location.search).get("time") === t,
           time,

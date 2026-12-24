@@ -132,7 +132,7 @@ async function open(t, viewport = { width: 1440, height: 900 }, query = north) {
     return (
       document.querySelector('input[type="date"]')?.value ===
         params.get("date") &&
-      document.querySelector('input[type="time"]')?.value === params.get("time")
+      document.querySelector('#mean-solar-time')?.value === params.get("time")
     );
   });
   if (viewport.width < 1024)
