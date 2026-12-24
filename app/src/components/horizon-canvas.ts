@@ -320,7 +320,6 @@ export function drawHorizon(
           [],
           col + (key && on ? "53" : "28"),
         );
-        if (radius * R > 10) path(arc, col, key && on ? 3 : 1.8);
         path([O, side ? arc[0] : F], col + "aa", 1);
       }
       if (!side) path([F, B], col, 1.7, [3, 4]);
