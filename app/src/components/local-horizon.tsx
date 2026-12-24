@@ -469,8 +469,11 @@ export function LocalHorizon({
         <p>
           Turn clockwise from true north for azimuth, then look up or down from
           the horizon for altitude. Select a measurement to highlight it. Side
-          isolates one body. Below-horizon markers fade but remain visible for
-          study.
+          view shows both bodies but measures only the selected one. Select Moon
+          or Sun below the diagram to switch. The other marker shows height
+          above or below the horizon, but its angle on screen can be misleading
+          because it is projected from a different direction. Below-horizon
+          markers fade but remain visible.
         </p>
         <p>
           Play time advances the clock two minutes at a time. Year · same time

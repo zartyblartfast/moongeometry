@@ -269,6 +269,70 @@ test(
     }
   },
 );
+test(
+  "side view projects both bodies but measures only the selected altitude",
+  { timeout: 60000 },
+  async (t) => {
+    const { page } = await open(t);
+    await page.addInitScript(() => {
+      const proto = CanvasRenderingContext2D.prototype;
+      for (const method of ["clearRect", "arc", "fillText", "stroke"]) {
+        const original = proto[method];
+        proto[method] = function (...args) {
+          const c = this.canvas;
+          if (c.closest("[data-local-horizon]")) {
+            if (method === "clearRect")
+              window.sideFrame = { markers: [], labels: [], rays: [] };
+            const frame = window.sideFrame;
+            if (method === "arc" && [6, 8].includes(args[2]))
+              frame.markers.push([
+                args[0] - c.clientWidth / 2,
+                args[1] - c.clientHeight / 2,
+                args[2],
+              ]);
+            if (method === "fillText" && ["Sun", "Moon"].includes(args[0]))
+              frame.labels.push(args[0]);
+            if (
+              method === "stroke" &&
+              [1.6, 2.2].includes(Number(this.lineWidth.toFixed(1))) &&
+              ["#ffca6d", "#e1edff"].includes(this.strokeStyle)
+            )
+              frame.rays.push(this.strokeStyle);
+          }
+          return original.apply(this, args);
+        };
+      }
+    });
+    await page.goto(
+      base +
+        "/sun-moon-paths/?lat=54.094&lon=-4.767&date=2026-12-13&time=16:57",
+    );
+    const box = page.locator("[data-local-horizon]");
+    await box.getByText("+14.8°").waitFor();
+    await box.getByRole("button", { name: "Side", exact: true }).click();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const moon of [true, false]) {
+        await box
+          .getByRole("button", { name: moon ? /^Moon ·/ : /^Sun ·/ })
+          .click();
+        await page.evaluate(
+          () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            ),
+        );
+        const f = await page.evaluate(() => window.sideFrame);
+        assert.deepEqual(f.labels.sort(), ["Moon", "Sun"]);
+        assert.deepEqual(f.rays, [moon ? "#e1edff" : "#ffca6d"]);
+        assert.equal(f.markers.length, 2);
+        const [[x, y], [X, Y]] = f.markers;
+        assert.ok(X > 0 && x < X);
+        assert.ok(moon ? y > 0 && Y < 0 : y < 0 && Y > 0);
+      }
+    }
+  },
+);
 const previousAuth = process.env.VITE_AUTH_ENABLED;
 const previousDatabase = process.env.DATABASE_URL;
 let server;

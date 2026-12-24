@@ -60,7 +60,6 @@ export function drawHorizon(
     co = Math.cos(p * rad),
     small = w < 490 || h < 295;
   const geo = data[1].geo;
-  const visible = side ? [chosen] : data;
   // Every projected unit direction lies inside this circle. Never reframe
   // on a moving body: at 100% even a marker at the nadir stays in view.
   const R = (Math.min(w - (small ? 48 : 62), h - 46) * zoom) / 2,
@@ -267,20 +266,29 @@ export function drawHorizon(
     ctx.restore();
   }
   if (trails)
-    for (const b of visible)
-      paintTrails(trails[b.id], b, key && b !== chosen ? 0.18 : 0.84);
+    for (const b of data)
+      paintTrails(
+        trails[b.id],
+        b,
+        b !== chosen && side ? 0.4 : key && b !== chosen ? 0.18 : 0.84,
+      );
   if (!above && co > 0.28) {
     const Z = P(0, 0, showDome ? 1 : side ? 0.6 : 0.39);
     path([O, Z], "#68e4b2", 1.8, [5, 4]);
     text("Zenith", [Z[0], Z[1] - 12], "#9cb7cf", 11, 500, true);
   }
-  for (const b of [...visible].sort((b) => (b === chosen ? 1 : -1))) {
+  // In Side, only the selected vertical plane preserves angles. The other
+  // marker keeps its projected height, but its horizontal distance is foreshortened.
+  if (side)
+    for (const b of data)
+      occupied.push([...P(b.a, Math.cos(b.h * rad), Math.sin(b.h * rad)), 9]);
+  for (const b of [...data].sort((b) => (b === chosen ? 1 : -1))) {
     const { a, h: alt, col } = b,
       H = alt * rad,
       F = P(a, Math.cos(H)),
       B = P(a, Math.cos(H), Math.sin(H)),
       on = b === chosen,
-      base = key ? (on ? 1 : 0.18) : on ? 1 : 0.91;
+      base = side ? (on ? 1 : 0.86) : key ? (on ? 1 : 0.18) : on ? 1 : 0.91;
     const strength = (kind: string) =>
       base * (on && key && !key.endsWith(kind) ? 0.21 : 1);
     if (!side) {
@@ -305,7 +313,7 @@ export function drawHorizon(
         } else dot(tip, 2, col);
       }
     }
-    if (!above) {
+    if (!above && (!side || on)) {
       ctx.globalAlpha = strength("alt");
       {
         // Keep the angular marker inside the projected foot, even at steep altitudes.
@@ -331,6 +339,22 @@ export function drawHorizon(
     ctx.save();
     ctx.shadowBlur = (b.id === "sun" ? 20 : 10) * (1 - 0.9 * fade);
     ctx.shadowColor = col;
+    // Keep a rim of the secondary colour if the projections coincide.
+    if (
+      side &&
+      !on &&
+      (Math.hypot(B[0] - cx, B[1] - cy) < 12 ||
+        Math.hypot(
+          B[0] - cx - R * Math.cos(chosen.h * rad),
+          B[1] - cy + R * Math.sin(chosen.h * rad),
+        ) < 14)
+    ) {
+      ctx.beginPath();
+      ctx.arc(B[0], B[1], 11, 0, Math.PI * 2);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     dot(B, on ? 8 : 6, col);
     ctx.restore();
     if (!above && b.id === "moon") dot([B[0] - 2, B[1] - 2], 1.6, "#91a5bd");
@@ -344,6 +368,12 @@ export function drawHorizon(
       ? [
           [0, alt < 0 ? 24 : -24],
           [-45, -18],
+          [45, -18],
+          [0, alt < 0 ? -25 : 25],
+          [-42, 25],
+          [42, 25],
+          [0, 46],
+          [0, -46],
         ]
       : [
           [(B[0] > cx ? 1 : -1) * (small ? 29 : 34), -15],
@@ -367,7 +397,7 @@ export function drawHorizon(
     font = w < 330 ? 10 : small ? 11 : 12;
   const blocked = [
     ...occupied,
-    ...visible.map((b) => [
+    ...data.map((b) => [
       ...P(b.a, Math.cos(b.h * rad), Math.sin(b.h * rad)),
       13,
     ]),
