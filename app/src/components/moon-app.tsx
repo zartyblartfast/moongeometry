@@ -1,3 +1,4 @@
+import { LocalHorizon } from "./local-horizon";
 import {
   useEffect,
   useLayoutEffect,
@@ -147,7 +148,7 @@ function urlForState(lat: number, lon: number, instant: number) {
   return `${window.location.pathname}?${params.toString()}`;
 }
 
-export function MoonApp() {
+export function MoonApp({ pathsPage = false }: { pathsPage?: boolean } = {}) {
   const navigate = useNavigate();
   const instant = useMoon((s) => s.instant);
   const orbit = useMoon((s) => s.orbit);
@@ -180,7 +181,7 @@ export function MoonApp() {
   const [orbitInfoOpen, setOrbitInfoOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [shortLandscape, setShortLandscape] = useState(false);
-  const landscapeEditor = manualOpen && shortLandscape;
+  const landscapeEditor = !pathsPage && manualOpen && shortLandscape;
   const focusPrimaryOnOpen = useRef(false);
   const primaryFocusBeforeResize = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -493,6 +494,9 @@ export function MoonApp() {
     }
   };
 
+  const observationQuery = mounted
+    ? urlForState(lat, lon, instant).slice(window.location.pathname.length)
+    : "";
   const primaryFields = (
     <>
       <div className="observation-time flex flex-col gap-0.5 text-sm text-muted lg:col-span-2">
@@ -547,20 +551,35 @@ export function MoonApp() {
     <>
       <main
         data-landscape-editor={landscapeEditor || undefined}
-        className="moon-workspace mx-auto min-h-screen w-full max-w-7xl gap-2 px-4 py-2 lg:px-5 lg:py-2.5"
+        className={
+          pathsPage
+            ? "mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-2 px-3 py-2 lg:px-5"
+            : "moon-workspace mx-auto min-h-screen w-full max-w-7xl gap-2 px-4 py-2 lg:px-5 lg:py-2.5"
+        }
       >
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-medium tracking-widest text-gold uppercase">
-              Angles true · distances fiction
+              {pathsPage ? "Moon Geometry" : "Angles true · distances fiction"}
             </p>
-            <h1 className="font-display text-3xl text-fg">Moon Geometry</h1>
+            <h1 className="font-display text-3xl text-fg">
+              {pathsPage ? "Sun & Moon Paths" : "Moon Geometry"}
+            </h1>
             <nav
               aria-label="Workspaces"
-              className="mt-1 flex gap-4 text-sm text-muted [&_[aria-current=page]]:border-b-2 [&_[aria-current=page]]:border-gold [&_[aria-current=page]]:text-fg"
+              className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted sm:gap-x-4 sm:text-sm [&_[aria-current=page]]:border-b-2 [&_[aria-current=page]]:border-gold [&_[aria-current=page]]:text-fg"
             >
-              <a href="/" aria-current="page">
-                Moon Path
+              <a
+                href={"/" + observationQuery}
+                aria-current={!pathsPage ? "page" : undefined}
+              >
+                Moon Geometry
+              </a>
+              <a
+                href={"/sun-moon-paths/" + observationQuery}
+                aria-current={pathsPage ? "page" : undefined}
+              >
+                Sun &amp; Moon Paths
               </a>
               <a
                 href="/lunar-parallax/"
@@ -568,7 +587,7 @@ export function MoonApp() {
                   try {
                     sessionStorage.setItem(
                       "moon-path-return",
-                      urlForState(lat, lon, instant),
+                      "/" + observationQuery,
                     );
                   } catch {
                     /* Storage is optional. */
@@ -581,174 +600,192 @@ export function MoonApp() {
           </div>
           <div className="max-w-2xl text-sm leading-5 text-muted lg:text-right">
             <p>
-              {
-                "See how the Moon’s orbit and declination shape its path across your local sky for any latitude, longitude, date and mean solar time."
-              }
+              {pathsPage
+                ? "Explore the apparent paths of the Sun and Moon across your local sky. See how altitude, azimuth and daily paths change with your location, the time of day and the seasons."
+                : "See how the Moon’s orbit and declination shape its path across your local sky for any latitude, longitude, date and mean solar time."}
             </p>
-            <a
-              href={
-                mounted
-                  ? `/guide/${urlForState(lat, lon, instant).slice(1)}`
-                  : "/guide/"
-              }
-              className="mt-1 inline-block text-xs font-semibold text-gold underline decoration-gold/40 underline-offset-4 hover:text-fg"
-            >
-              How it works
-            </a>
+            {!pathsPage && (
+              <a
+                href={
+                  mounted
+                    ? `/guide/${urlForState(lat, lon, instant).slice(1)}`
+                    : "/guide/"
+                }
+                className="mt-1 inline-block text-xs font-semibold text-gold underline decoration-gold/40 underline-offset-4 hover:text-fg"
+              >
+                How it works
+              </a>
+            )}
           </div>
         </header>
 
-        <OrientationControl
-          snapshot={sky}
-          moonPath={observed.moonPath}
-          sunPath={observed.sunPath}
-          selectedLatDeg={lat}
-          selectedLonDeg={lon}
-          currentLocationAvailable={currentDeviceLocationAvailable(
-            viewingLocationSource,
-          )}
-          locationRevision={viewingLocationRevision}
-          instant={instant}
-          stopAnimation={() => setPlaying("none")}
+        {pathsPage ? (
+          <section
+            aria-label="Sun and Moon paths"
+            className="rounded-card bg-surface p-2"
+          >
+            <LocalHorizon sky={sky} midnight={midnight} />
+            <p className="mt-1 text-center text-xs text-muted">
+              Angles show directions from your location. Distances and object
+              sizes are not to scale.
+            </p>
+          </section>
+        ) : (
+          <OrientationControl
+            snapshot={sky}
+            moonPath={observed.moonPath}
+            sunPath={observed.sunPath}
+            selectedLatDeg={lat}
+            selectedLonDeg={lon}
+            currentLocationAvailable={currentDeviceLocationAvailable(
+              viewingLocationSource,
+            )}
+            locationRevision={viewingLocationRevision}
+            instant={instant}
+            stopAnimation={() => setPlaying("none")}
 
-          adoptDeviceLocation={(deviceLat, deviceLon) => {
-            const deviceLocation = roundDeviceLocation(deviceLat, deviceLon);
-            if (deviceLocation === null) return;
-            setSelectedPlace(null);
-            setLat(deviceLocation.latDeg);
-            setLon(deviceLocation.lonDeg);
-          }}
-        >
-          {({ controls, status, chart, orientationActive }) => (
-            <section className="local-sky-panel flex flex-col gap-2 rounded-card bg-surface p-3">
-              <LocalSkyHeader
-                phase={
-                  <MoonPhase
-                    illumination={sky.moon.illumination}
-                    waxing={sky.moon.waxing}
-                    latitude={lat}
-                    size={44}
-                  />
-                }
-                title={
-                  <>
-                    <h2 className="text-sm font-semibold text-fg">
-                      Local sky path
-                    </h2>
-                    <p className="font-display text-xl text-fg">
-                      {sky.moon.phaseName}
-                    </p>
-                    <p className="text-sm text-muted">
-                      {Math.round(sky.moon.illumination * 100)}% lit ·{" "}
-                      {formatDate(instant, lon)} {formatClock(instant, lon)}
-                    </p>
-                  </>
-                }
-                controls={
-                  <>
-                    {controls}
-                    <button
-                      type="button"
-                      onClick={(event) => void openShare(event.currentTarget)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg hover:bg-line"
-                    >
-                      <Share2 size={14} aria-hidden="true" />
-                      Share
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(event) =>
-                        setExplainTrigger(event.currentTarget)
-                      }
-                      className="min-h-9 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg hover:bg-line"
-                    >
-                      Explain
-                    </button>
-                  </>
-                }
-              />
-              {status}
-              {orbit !== instant || playing === "slide" ? (
-                <p className="text-xs text-muted">
-                  <span className="font-semibold text-gold">
-                    Simulated sky.
-                  </span>{" "}
-                  The orbital position moves separately from the observer’s
-                  clock. Set the date and time again before comparing this sky
-                  with an observation.
-                </p>
-              ) : null}
-              <p className="text-sm text-fg lg:hidden">
-                {altDeg < 0
-                  ? "The Moon is below the horizon."
-                  : `The Moon is ${deg1(altDeg)} above the horizon, toward ${compass(azDeg)}.`}
-              </p>
-              <div className="sky-comparison">
-                <div
-                  className={
-                    orientationActive
-                      ? "relative h-[23rem] max-h-[62vh] min-h-72"
-                      : "relative h-52 lg:h-64"
+            adoptDeviceLocation={(deviceLat, deviceLon) => {
+              const deviceLocation = roundDeviceLocation(deviceLat, deviceLon);
+              if (deviceLocation === null) return;
+              setSelectedPlace(null);
+              setLat(deviceLocation.latDeg);
+              setLon(deviceLocation.lonDeg);
+            }}
+          >
+            {({ controls, status, chart, orientationActive }) => (
+              <section className="local-sky-panel flex flex-col gap-2 rounded-card bg-surface p-3">
+                <LocalSkyHeader
+                  phase={
+                    <MoonPhase
+                      illumination={sky.moon.illumination}
+                      waxing={sky.moon.waxing}
+                      latitude={lat}
+                      size={44}
+                    />
                   }
-                >
-                  {chart}
-                </div>
-                {landscapeEditor && (
-                  <fieldset
-                    id="primary-observation-fields"
-                    className="primary-observation-fields"
-                  >
-                    <legend className="sr-only">Time and latitude</legend>
-                    {primaryFields}
-                  </fieldset>
-                )}
-              </div>
-              <p className="text-xs text-muted">
-                Center is the zenith over the selected latitude/longitude. Gold
-                path/dot = Sun; silver path/dot = Moon
-                {orientationActive
-                  ? ". Fixed scale and sight stay aligned with the phone’s top edge."
-                  : "; small tick = top of Moon path."}
-              </p>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                <Stat
-                  k={
+                  title={
                     <>
-                      <span>Apparent altitude</span>
-                      <span className="rounded-full border border-gold/30 bg-gold/10 px-1.5 py-0.5 text-[10px] font-semibold text-gold">
-                        Standard atmosphere
-                      </span>
+                      <h2 className="text-sm font-semibold text-fg">
+                        Local sky path
+                      </h2>
+                      <p className="font-display text-xl text-fg">
+                        {sky.moon.phaseName}
+                      </p>
+                      <p className="text-sm text-muted">
+                        {Math.round(sky.moon.illumination * 100)}% lit ·{" "}
+                        {formatDate(instant, lon)} {formatClock(instant, lon)}
+                      </p>
                     </>
                   }
-                  v={altitudeLabel}
+                  controls={
+                    <>
+                      {controls}
+                      <button
+                        type="button"
+                        onClick={(event) => void openShare(event.currentTarget)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg hover:bg-line"
+                      >
+                        <Share2 size={14} aria-hidden="true" />
+                        Share
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(event) =>
+                          setExplainTrigger(event.currentTarget)
+                        }
+                        className="min-h-9 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg hover:bg-line"
+                      >
+                        Explain
+                      </button>
+                    </>
+                  }
                 />
-                <Stat k="Azimuth" v={azimuthLabel} />
-                <Stat k="Declination" v={deg1(sky.decDeg)} />
-                <Stat
-                  k="Top of path"
-                  v={ev.transitAlt == null ? "—" : deg1(ev.transitAlt)}
-                />
-                <Stat k="Rise · mean solar" v={rise.value} />
-                <Stat k="Set · mean solar" v={set.value} />
-                <Stat k="Sunrise · mean solar" v={sunrise.value} />
-                <Stat k="Sunset · mean solar" v={sunset.value} />
-              </dl>
-              <p className="text-xs text-muted">
-                <span>Rise/set · Moon centre, standard refraction</span>
-                {" · "}Sunrise/sunset · upper edge. Times for the selected date,
-                not the fixed arcs.
-              </p>
-              <p className="text-sm text-fg">
-                Geometric h at meridian = 90° − |{lat.toFixed(1)}° −{" "}
-                {deg1(sky.decDeg)}|; the displayed path adds refraction.
-              </p>
-            </section>
-          )}
-        </OrientationControl>
+                {status}
+                {orbit !== instant || playing === "slide" ? (
+                  <p className="text-xs text-muted">
+                    <span className="font-semibold text-gold">
+                      Simulated sky.
+                    </span>{" "}
+                    The orbital position moves separately from the observer’s
+                    clock. Set the date and time again before comparing this sky
+                    with an observation.
+                  </p>
+                ) : null}
+                <p className="text-sm text-fg lg:hidden">
+                  {altDeg < 0
+                    ? "The Moon is below the horizon."
+                    : `The Moon is ${deg1(altDeg)} above the horizon, toward ${compass(azDeg)}.`}
+                </p>
+                <div className="sky-comparison">
+                  <div
+                    className={
+                      orientationActive
+                        ? "relative h-[23rem] max-h-[62vh] min-h-72"
+                        : "relative h-52 lg:h-64"
+                    }
+                  >
+                    {chart}
+                  </div>
+                  {landscapeEditor && (
+                    <fieldset
+                      id="primary-observation-fields"
+                      className="primary-observation-fields"
+                    >
+                      <legend className="sr-only">Time and latitude</legend>
+                      {primaryFields}
+                    </fieldset>
+                  )}
+                </div>
+                <p className="text-xs text-muted">
+                  Center is the zenith over the selected latitude/longitude.
+                  Gold path/dot = Sun; silver path/dot = Moon
+                  {orientationActive
+                    ? ". Fixed scale and sight stay aligned with the phone’s top edge."
+                    : "; small tick = top of Moon path."}
+                </p>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                  <Stat
+                    k={
+                      <>
+                        <span>Apparent altitude</span>
+                        <span className="rounded-full border border-gold/30 bg-gold/10 px-1.5 py-0.5 text-[10px] font-semibold text-gold">
+                          Standard atmosphere
+                        </span>
+                      </>
+                    }
+                    v={altitudeLabel}
+                  />
+                  <Stat k="Azimuth" v={azimuthLabel} />
+                  <Stat k="Declination" v={deg1(sky.decDeg)} />
+                  <Stat
+                    k="Top of path"
+                    v={ev.transitAlt == null ? "—" : deg1(ev.transitAlt)}
+                  />
+                  <Stat k="Rise · mean solar" v={rise.value} />
+                  <Stat k="Set · mean solar" v={set.value} />
+                  <Stat k="Sunrise · mean solar" v={sunrise.value} />
+                  <Stat k="Sunset · mean solar" v={sunset.value} />
+                </dl>
+                <p className="text-xs text-muted">
+                  <span>Rise/set · Moon centre, standard refraction</span>
+                  {" · "}Sunrise/sunset · upper edge. Times for the selected
+                  date, not the fixed arcs.
+                </p>
+                <p className="text-sm text-fg">
+                  Geometric h at meridian = 90° − |{lat.toFixed(1)}° −{" "}
+                  {deg1(sky.decDeg)}|; the displayed path adds refraction.
+                </p>
+              </section>
+            )}
+          </OrientationControl>
+        )}
 
         <section
           aria-label="Place and time"
-          className="place-time-panel grid gap-2 rounded-card bg-surface p-2.5 sm:grid-cols-2 lg:grid-cols-9"
+          className={
+            "place-time-panel grid gap-2 rounded-card bg-surface p-2.5 sm:grid-cols-2 " +
+            (pathsPage ? "lg:grid-cols-7" : "lg:grid-cols-9")
+          }
         >
           <PlaceSearch
             lat={lat}
@@ -804,130 +841,142 @@ export function MoonApp() {
                 setLon(value);
               }}
             />
-            <label className="flex flex-col gap-1 text-sm text-muted sm:col-span-2 lg:col-span-2">
-              Earth spin · {formatSpin(spinHours)}
-              <input
-                type="range"
-                min={0}
-                max={1000}
-                step={1}
-                aria-valuetext={formatSpin(spinHours)}
-                value={spinToSlider(spinHours)}
-                onChange={(e) =>
-                  setSpinHours(sliderToSpin(Number(e.target.value)))
-                }
-                suppressHydrationWarning
-                className="h-9 w-full accent-gold"
-              />
-            </label>
-            <p className="text-xs text-muted sm:col-span-2 lg:col-span-9">
-              Apparent altitude and centre rise/set use a standard atmosphere.
-              Terrain, weather and the Moon’s apparent edge are not included.
-              Distances remain schematic. Drag the model to turn it. In Edge-on
-              view, drag the north-axis tip to level the equator or ecliptic.
-              The Earth spin slider sets the pace, from one night up to a whole
-              year. Slide the Moon holds the clock and lets declination drift.
-            </p>
+            {!pathsPage && (
+              <>
+                <label className="flex flex-col gap-1 text-sm text-muted sm:col-span-2 lg:col-span-2">
+                  Earth spin · {formatSpin(spinHours)}
+                  <input
+                    type="range"
+                    min={0}
+                    max={1000}
+                    step={1}
+                    aria-valuetext={formatSpin(spinHours)}
+                    value={spinToSlider(spinHours)}
+                    onChange={(e) =>
+                      setSpinHours(sliderToSpin(Number(e.target.value)))
+                    }
+                    suppressHydrationWarning
+                    className="h-9 w-full accent-gold"
+                  />
+                </label>
+                <p className="text-xs text-muted sm:col-span-2 lg:col-span-9">
+                  Apparent altitude and centre rise/set use a standard
+                  atmosphere. Terrain, weather and the Moon’s apparent edge are
+                  not included. Distances remain schematic. Drag the model to
+                  turn it. In Edge-on view, drag the north-axis tip to level the
+                  equator or ecliptic. The Earth spin slider sets the pace, from
+                  one night up to a whole year. Slide the Moon holds the clock
+                  and lets declination drift.
+                </p>
+              </>
+            )}
           </div>
         </section>
-        <section className="orbital-panel order-last flex flex-col overflow-hidden rounded-card bg-surface lg:order-first">
-          <div className="relative h-80 min-h-72 lg:h-[24.25rem]">
-            <SpaceScene snapshot={sky} orbitInstant={orbit} />
-            <div className="pointer-events-none absolute top-3 left-3 flex flex-col gap-1 text-xs">
-              <h2 className="mb-1 text-sm font-semibold text-fg">
-                Orbital geometry
-              </h2>
-              <span className="text-equator">Equator</span>
-              <span className="text-gold">Ecliptic 23.4°</span>
-              <span className="text-gold">Parallel sunlight</span>
-              <span className="text-silver">Moon orbit 5.1°</span>
-            </div>
-            <button
-              type="button"
-              aria-label="Explain the orbital geometry colors"
-              onClick={() => setOrbitInfoOpen((open) => !open)}
-              className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-surface-2 text-sm font-bold text-fg ring-1 ring-line hover:bg-line"
-            >
-              i
-            </button>
-            {orbitInfoOpen ? (
-              <div className="absolute right-3 top-12 max-w-sm rounded-lg bg-bg/95 p-3 text-xs leading-5 text-muted ring-1 ring-line shadow-xl">
-                <button
-                  type="button"
-                  aria-label="Close orbital geometry note"
-                  onClick={() => setOrbitInfoOpen(false)}
-                  className="float-right ml-3 rounded-full bg-surface-2 px-2 py-0.5 text-xs text-fg hover:bg-line"
-                >
-                  ×
-                </button>
-                {motion}
+        {!pathsPage && (
+          <section className="orbital-panel order-last flex flex-col overflow-hidden rounded-card bg-surface lg:order-first">
+            <div className="relative h-80 min-h-72 lg:h-[24.25rem]">
+              <SpaceScene snapshot={sky} orbitInstant={orbit} />
+              <div className="pointer-events-none absolute top-3 left-3 flex flex-col gap-1 text-xs">
+                <h2 className="mb-1 text-sm font-semibold text-fg">
+                  Orbital geometry
+                </h2>
+                <span className="text-equator">Equator</span>
+                <span className="text-gold">Ecliptic 23.4°</span>
+                <span className="text-gold">Parallel sunlight</span>
+                <span className="text-silver">Moon orbit 5.1°</span>
               </div>
-            ) : null}
-          </div>
-          <div className="grid gap-2 p-2.5">
-            {altDeg < 0 ? (
-              <p className="text-xs text-muted">
-                {orbit !== instant || playing === "slide"
-                  ? "Simulated Moon below your horizon"
-                  : "Moon below your horizon"}{" "}
-                — Earth blocks the sightline.
-              </p>
-            ) : null}
-            <div>
-              <p className="mb-1 text-[0.68rem] font-semibold tracking-widest text-muted uppercase">
-                Model view
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {SNAPS.map((item) => (
+              <button
+                type="button"
+                aria-label="Explain the orbital geometry colors"
+                onClick={() => setOrbitInfoOpen((open) => !open)}
+                className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-surface-2 text-sm font-bold text-fg ring-1 ring-line hover:bg-line"
+              >
+                i
+              </button>
+              {orbitInfoOpen ? (
+                <div className="absolute right-3 top-12 max-w-sm rounded-lg bg-bg/95 p-3 text-xs leading-5 text-muted ring-1 ring-line shadow-xl">
                   <button
-                    key={item.id}
                     type="button"
-                    aria-pressed={snap === item.id}
-                    onClick={() => setSnap(item.id)}
-                    className={
-                      "min-h-9 rounded-full px-3 text-sm " +
-                      (snap === item.id
-                        ? "bg-fg text-bg"
-                        : "bg-surface-2 text-fg")
+                    aria-label="Close orbital geometry note"
+                    onClick={() => setOrbitInfoOpen(false)}
+                    className="float-right ml-3 rounded-full bg-surface-2 px-2 py-0.5 text-xs text-fg hover:bg-line"
+                  >
+                    ×
+                  </button>
+                  {motion}
+                </div>
+              ) : null}
+            </div>
+            <div className="grid gap-2 p-2.5">
+              {altDeg < 0 ? (
+                <p className="text-xs text-muted">
+                  {orbit !== instant || playing === "slide"
+                    ? "Simulated Moon below your horizon"
+                    : "Moon below your horizon"}{" "}
+                  — Earth blocks the sightline.
+                </p>
+              ) : null}
+              <div>
+                <p className="mb-1 text-[0.68rem] font-semibold tracking-widest text-muted uppercase">
+                  Model view
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {SNAPS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={snap === item.id}
+                      onClick={() => setSnap(item.id)}
+                      className={
+                        "min-h-9 rounded-full px-3 text-sm " +
+                        (snap === item.id
+                          ? "bg-fg text-bg"
+                          : "bg-surface-2 text-fg")
+                      }
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="mb-1 text-[0.68rem] font-semibold tracking-widest text-muted uppercase">
+                  Animate / presets
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Toggle
+                    on={playing === "spin"}
+                    onClick={() => toggle("spin")}
+                  >
+                    Spin Earth
+                  </Toggle>
+                  <Toggle
+                    on={playing === "slide"}
+                    onClick={() => toggle("slide")}
+                  >
+                    Slide the Moon
+                  </Toggle>
+                  <button
+                    type="button"
+                    className="min-h-9 rounded-full bg-surface-2 px-3 text-sm text-fg"
+                    onClick={() =>
+                      setInstant(nearestFullEvening(2026, 11, lon))
                     }
                   >
-                    {item.label}
+                    December full Moon
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    className="min-h-9 rounded-full bg-surface-2 px-3 text-sm text-fg"
+                    onClick={() => setInstant(nearestFullEvening(2026, 5, lon))}
+                  >
+                    June full Moon
+                  </button>
+                </div>
               </div>
             </div>
-            <div>
-              <p className="mb-1 text-[0.68rem] font-semibold tracking-widest text-muted uppercase">
-                Animate / presets
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Toggle on={playing === "spin"} onClick={() => toggle("spin")}>
-                  Spin Earth
-                </Toggle>
-                <Toggle
-                  on={playing === "slide"}
-                  onClick={() => toggle("slide")}
-                >
-                  Slide the Moon
-                </Toggle>
-                <button
-                  type="button"
-                  className="min-h-9 rounded-full bg-surface-2 px-3 text-sm text-fg"
-                  onClick={() => setInstant(nearestFullEvening(2026, 11, lon))}
-                >
-                  December full Moon
-                </button>
-                <button
-                  type="button"
-                  className="min-h-9 rounded-full bg-surface-2 px-3 text-sm text-fg"
-                  onClick={() => setInstant(nearestFullEvening(2026, 5, lon))}
-                >
-                  June full Moon
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
       </main>
       {explainTrigger ? (
         <ExplainPanel

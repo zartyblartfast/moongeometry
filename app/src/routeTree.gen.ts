@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as LunarParallaxRouteImport } from './routes/lunar-parallax'
+import { Route as SunMoonPathsRouteImport } from './routes/sun-moon-paths'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +29,44 @@ const LunarParallaxRoute = LunarParallaxRouteImport.update({
   path: '/lunar-parallax',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SunMoonPathsRoute = SunMoonPathsRouteImport.update({
+  id: '/sun-moon-paths',
+  path: '/sun-moon-paths',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/guide': typeof GuideRoute
   '/lunar-parallax': typeof LunarParallaxRoute
+  '/sun-moon-paths': typeof SunMoonPathsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/guide': typeof GuideRoute
   '/lunar-parallax': typeof LunarParallaxRoute
+  '/sun-moon-paths': typeof SunMoonPathsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/guide': typeof GuideRoute
   '/lunar-parallax': typeof LunarParallaxRoute
+  '/sun-moon-paths': typeof SunMoonPathsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/guide' | '/lunar-parallax'
+  fullPaths: '/' | '/guide' | '/lunar-parallax' | '/sun-moon-paths'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/guide' | '/lunar-parallax'
-  id: '__root__' | '/' | '/guide' | '/lunar-parallax'
+  to: '/' | '/guide' | '/lunar-parallax' | '/sun-moon-paths'
+  id: '__root__' | '/' | '/guide' | '/lunar-parallax' | '/sun-moon-paths'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   GuideRoute: typeof GuideRoute
   LunarParallaxRoute: typeof LunarParallaxRoute
+  SunMoonPathsRoute: typeof SunMoonPathsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +92,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LunarParallaxRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sun-moon-paths': {
+      id: '/sun-moon-paths'
+      path: '/sun-moon-paths'
+      fullPath: '/sun-moon-paths'
+      preLoaderRoute: typeof SunMoonPathsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   GuideRoute: GuideRoute,
   LunarParallaxRoute: LunarParallaxRoute,
+  SunMoonPathsRoute: SunMoonPathsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

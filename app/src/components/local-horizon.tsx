@@ -1,0 +1,422 @@
+import { useEffect, useRef, useState, useMemo, useLayoutEffect } from "react";
+import { useMoon } from "@/lib/store";
+import { formatClock } from "@/lib/astro";
+import {
+  directions,
+  daySampler,
+  anniversary,
+  phaseOfDay,
+  type Body,
+} from "@/lib/horizon";
+import { drawHorizon, type View } from "./horizon-canvas";
+const home: View = { mode: "ob", yaw: 0, tilt: 28 };
+type Playback = "day" | "year";
+const control =
+  "min-h-8 rounded-lg px-2 py-1 text-xs font-semibold text-fg hover:bg-line aria-pressed:bg-gold/15 aria-pressed:text-gold disabled:opacity-50";
+export function LocalHorizon({
+  sky,
+  midnight,
+}: {
+  sky: Parameters<typeof directions>[0];
+  midnight: number;
+}) {
+  const { instant, orbit, playing, lat, lon } = useMoon();
+  const split = instant !== orbit || playing === "slide";
+  const [view, setView] = useState(home),
+    [active, select] = useState<Body>("moon"),
+    [dome, setDome] = useState(true),
+    [paths, setPaths] = useState(true);
+  const [pinned, pin] = useState(""),
+    [hover, highlight] = useState("");
+  const key = hover || pinned;
+  const canvas = useRef<HTMLCanvasElement>(null),
+    dialog = useRef<HTMLDialogElement>(null);
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const [running, play] = useState<Playback | null>(null),
+    [trail, trace] = useState<Playback | null>(null);
+  const end = useRef(0),
+    expected = useRef(instant);
+  const data = useMemo(() => directions(sky), [sky]);
+  const sampler = useMemo(
+    () => daySampler(midnight, lat, lon),
+    [midnight, lat, lon],
+  );
+  const until =
+    trail === "year"
+      ? 1440
+      : Math.max(0, Math.min(1440, (instant - midnight) / 60000));
+  const trails = useMemo(
+    () =>
+      dome && paths && trail && !split
+        ? { moon: sampler("moon", until), sun: sampler("sun", until) }
+        : null,
+    [dome, paths, trail, split, until, sampler],
+  );
+  useLayoutEffect(() => {
+    const c = canvas.current!;
+    const render = () =>
+      drawHorizon(c, { ...view, active, key, data, showDome: dome, trails });
+    render();
+    const resize = new ResizeObserver(render);
+    resize.observe(c);
+    return () => resize.disconnect();
+  }, [view, active, key, data, dome, trails]);
+  // External clock changes (including Slide the Moon) must win over playback.
+  useEffect(
+    () =>
+      useMoon.subscribe((s, prev) => {
+        if (
+          s.instant !== expected.current ||
+          s.lat !== prev.lat ||
+          s.lon !== prev.lon ||
+          s.playing !== "none"
+        ) {
+          play(null);
+          end.current = 0;
+          trace((t) => (t ? "day" : null));
+          expected.current = s.instant;
+        }
+      }),
+    [],
+  );
+  function toggle(which: Playback) {
+    if (running === which) {
+      play(null);
+      return;
+    }
+    useMoon.getState().setPlaying("none");
+    expected.current = instant;
+    if (which === "year" && end.current <= instant)
+      end.current = anniversary(instant, lon);
+    if (which === "day") end.current = 0;
+    trace(which);
+    play(which);
+  }
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(
+      () => {
+        const state = useMoon.getState();
+        if (
+          state.playing !== "none" ||
+          state.instant !== expected.current ||
+          state.orbit !== state.instant ||
+          state.lat !== lat ||
+          state.lon !== lon
+        )
+          return;
+        const next = state.instant + (running === "year" ? 86400000 : 120000);
+        if (new Date(next + lon * 240000).getUTCFullYear() > 2199) {
+          play(null);
+          return;
+        }
+        expected.current = next;
+        state.setInstant(next);
+        if (running === "year" && next >= end.current) {
+          clearInterval(timer);
+          play(null);
+        }
+      },
+      running === "year" ? 160 : 90,
+    );
+    return () => clearInterval(timer);
+  }, [running, lat, lon]);
+  function turn(dx: number, dy: number) {
+    setView((v) => ({
+      mode: "free",
+      yaw:
+        (v.mode === "side"
+          ? data.find((d) => d.id === active)!.a - 90
+          : v.mode === "topview"
+            ? 0
+            : v.yaw) - dx,
+      tilt: Math.max(
+        1,
+        Math.min(
+          90,
+          (v.mode === "side" ? 0 : v.mode === "topview" ? 90 : v.tilt) + dy,
+        ),
+      ),
+    }));
+  }
+  return (
+    <div
+      data-local-horizon
+      className="min-w-0 rounded-xl bg-[#0c1626] p-1 text-xs text-fg"
+    >
+      <div className="flex flex-wrap items-center justify-center">
+        {(["ob", "topview", "side"] as const).map((mode, i) => (
+          <button
+            type="button"
+            key={mode}
+            className={control}
+            aria-pressed={mode === view.mode}
+            onClick={() => {
+              setView({ ...home, mode });
+              pin("");
+              highlight("");
+            }}
+          >
+            {["Oblique", "Above", "Side"][i]}
+          </button>
+        ))}
+        <button
+          type="button"
+          className={control}
+          aria-pressed={dome}
+          onClick={() => setDome(!dome)}
+        >
+          Sky Grid
+        </button>
+        {dome && (
+          <button
+            type="button"
+            className={control}
+            aria-pressed={paths}
+            disabled={split}
+            onClick={() => setPaths(!paths)}
+          >
+            Paths
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="About Sun and Moon paths"
+          className={control}
+          onClick={() => {
+            play(null);
+            dialog.current?.showModal();
+          }}
+        >
+          ⓘ
+        </button>
+      </div>
+      <canvas
+        ref={canvas}
+        aria-label="Local horizon. Drag or use arrow keys to rotate. Escape clears a highlighted angle."
+        tabIndex={0}
+        className="block w-full touch-none cursor-grab active:cursor-grabbing"
+        style={{ height: "clamp(255px, calc(100dvh - 470px), 660px)" }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, y: e.clientY, moved: false };
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          const dx = e.clientX - d.x,
+            dy = e.clientY - d.y;
+          if (!d.moved && Math.hypot(dx, dy) < 4) return;
+          turn(dx * 0.45, dy * 0.35);
+          drag.current = { x: e.clientX, y: e.clientY, moved: true };
+        }}
+        onPointerUp={() => {
+          if (!drag.current?.moved) {
+            pin("");
+            highlight("");
+          }
+          drag.current = null;
+        }}
+        onLostPointerCapture={() => (drag.current = null)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            pin("");
+            highlight("");
+          }
+          if (e.key.startsWith("Arrow")) {
+            e.preventDefault();
+            turn(
+              e.key === "ArrowLeft" ? -5 : e.key === "ArrowRight" ? 5 : 0,
+              e.key === "ArrowUp" ? 5 : e.key === "ArrowDown" ? -5 : 0,
+            );
+          }
+        }}
+      />
+      <div className="text-center text-muted">
+        {dome ? phaseOfDay(data[1].geo) + " · " : ""}
+        {key
+          ? key.endsWith("alt")
+            ? "Altitude from the horizon"
+            : "Azimuth clockwise from north"
+          : trails
+            ? trail === "year"
+              ? "Full daily paths"
+              : "Paths since midnight"
+            : "Drag to rotate · Select an angle"}
+      </div>
+      <div className="my-1 grid grid-cols-2 gap-1">
+        {data.map((b) => (
+          <div
+            key={b.id}
+            className="rounded-lg bg-white/5 p-1 text-center"
+            style={{ color: b.col }}
+          >
+            <button
+              type="button"
+              className="w-full py-1 font-semibold"
+              aria-pressed={active === b.id}
+              onClick={() => {
+                select(b.id);
+                pin("");
+              }}
+            >
+              {b.name} · {b.h < 0 ? "Below" : b.h > 0 ? "Above" : "On"} horizon
+            </button>
+            <div className="grid grid-cols-2">
+              {["alt", "az"].map((kind) => {
+                const id = b.id + kind,
+                  alt = kind === "alt",
+                  badView = alt
+                    ? view.mode === "topview" ||
+                      (view.mode === "free" && view.tilt > 84)
+                    : view.mode === "side" ||
+                      (view.mode === "free" && view.tilt < 7);
+                return (
+                  <button
+                    type="button"
+                    key={kind}
+                    aria-pressed={pinned === id}
+                    className={
+                      "rounded py-1 " + (key === id ? "bg-white/15" : "")
+                    }
+                    onPointerEnter={(e) => {
+                      if (!badView && e.pointerType === "mouse") highlight(id);
+                    }}
+                    onPointerLeave={() => highlight("")}
+                    onClick={() => {
+                      highlight("");
+                      pin(pinned === id ? "" : id);
+                      select(b.id);
+                      if (badView) setView(home);
+                    }}
+                  >
+                    {alt ? "Altitude" : "Azimuth"}
+                    <strong className="block text-sm tabular-nums">
+                      {alt
+                        ? (b.h < 0 ? "−" : "+") + Math.abs(b.h).toFixed(1) + "°"
+                        : Math.abs(b.h) > 89.99999
+                          ? "—"
+                          : b.a.toFixed(1) + "°"}
+                    </strong>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      {split ? (
+        <p className="p-2 text-muted">
+          Set the time again to restore observed playback and paths.
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center justify-center">
+          <button
+            type="button"
+            className={control}
+            aria-pressed={running === "day"}
+            onClick={() => toggle("day")}
+          >
+            {running === "day" ? "Pause time" : "Play time"}
+          </button>
+          <button
+            type="button"
+            className={control}
+            aria-pressed={running === "year"}
+            onClick={() => toggle("year")}
+          >
+            {running === "year"
+              ? "Pause year"
+              : trail === "year" && end.current > instant
+                ? "Resume year"
+                : "Year · same time"}
+          </button>
+          <button
+            type="button"
+            className={control}
+            onClick={() => {
+              play(null);
+              trace(null);
+              end.current = 0;
+              setView(home);
+              select("moon");
+              pin("");
+              highlight("");
+            }}
+          >
+            Reset view
+          </button>
+        </div>
+      )}
+      {trail === "year" && !split && (
+        <p className="pb-1 text-center text-muted">
+          Fixed at {formatClock(instant, lon)} mean solar time · One day per
+          step
+        </p>
+      )}
+      <dialog
+        ref={dialog}
+        aria-label="Reading the local horizon"
+        className="m-auto max-h-[85dvh] w-[min(92vw,28rem)] space-y-3 overflow-auto rounded-xl bg-surface p-5 text-sm text-fg backdrop:bg-black/70"
+      >
+        <button
+          className={control + " float-right"}
+          type="button"
+          onClick={() => dialog.current?.close()}
+        >
+          Close
+        </button>
+        <h3 className="text-lg font-semibold">Reading the local horizon</h3>
+        <p>
+          The disc is your local level plane, not Earth’s surface. Imagine a
+          celestial sphere centred on you. The markers show directions on that
+          sphere, not physical sizes or distances. The Sun is much farther away
+          than the Moon.
+        </p>
+        <p>
+          Turn clockwise from true north for azimuth, then look up or down from
+          the horizon for altitude. Select a measurement to highlight it. Side
+          isolates one body. Below-horizon markers fade but remain visible for
+          study.
+        </p>
+        <p>
+          Play time advances the clock two minutes at a time. Year · same time
+          takes one snapshot per day at the same mean solar time. This skips the
+          daily sweep, revealing seasonal changes and the Moon’s changing
+          direction.
+        </p>
+        <p>
+          With Sky Grid and Paths enabled, dots trace apparent centres above a
+          level horizon since mean solar midnight, or the entire day in annual
+          playback. Terrain is not included.
+        </p>
+        <p>
+          Sky colours illustrate sky brightness. Daylight ends near −0.83°
+          geometric solar altitude. Civil, nautical and astronomical twilight
+          end at −6°, −12° and −18°. The readouts include standard refraction.
+        </p>
+        {[
+          [
+            "OpenStax · The Sky Above",
+            "https://openstax.org/books/astronomy/pages/2-1-the-sky-above",
+          ],
+          [
+            "USNO · Altitude and azimuth",
+            "https://aa.usno.navy.mil/faq/alt_az",
+          ],
+          ["USNO · Twilight", "https://aa.usno.navy.mil/faq/RST_defs"],
+        ].map(([title, url]) => (
+          <a
+            key={url}
+            className="block text-gold underline"
+            target="_blank"
+            rel="noreferrer"
+            href={url}
+          >
+            {title} ↗
+          </a>
+        ))}
+      </dialog>
+    </div>
+  );
+}

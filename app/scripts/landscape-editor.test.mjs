@@ -1019,7 +1019,7 @@ test(
       .click();
     await page.waitForURL("**/lunar-parallax/");
     await page.waitForFunction(() => window.__layoutListeners.size === 0);
-    await page.getByRole("link", { name: "Moon Path", exact: true }).click();
+    await page.getByRole("link", { name: "Moon Geometry", exact: true }).click();
     await page.waitForFunction(
       () =>
         document.querySelector('input[type="time"]')?.value === "20:00" &&

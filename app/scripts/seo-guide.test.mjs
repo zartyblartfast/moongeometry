@@ -104,6 +104,7 @@ test("robots and sitemap expose only the intentional canonical pages", () => {
   assert.deepEqual(locations, [
     "https://moongeometry.com/",
     "https://moongeometry.com/guide/",
+    "https://moongeometry.com/sun-moon-paths/",
   ]);
   assert.doesNotMatch(sitemap, /<lastmod>/);
 });

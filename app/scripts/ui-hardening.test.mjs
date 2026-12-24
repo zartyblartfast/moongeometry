@@ -9,6 +9,62 @@ import { projectRoot } from "./with-app-env.mjs";
 
 const query = "?lat=51.5&lon=-0.1&date=2026-12-21&time=21:00";
 const artifacts = process.env.MOON_HARDENING_ARTIFACT_DIR;
+test(
+  "local horizon shares observation, steps by solar day and restores the sky chart",
+  { timeout: 60000 },
+  async (t) => {
+    const { page } = await open(t, {
+      viewport: { width: 390, height: 844 },
+      touch: true,
+    });
+    await page.goto(
+      base + "/?lat=54.094&lon=-4.767&date=2026-12-13&time=16:57",
+    );
+    const tap = (name) =>
+      page.getByRole("button", { name, exact: true }).first().tap();
+    await page.waitForFunction(
+      () => document.querySelector("input[type=date]")?.value === "2026-12-13",
+    );
+    const switchTo = (name) =>
+      page
+        .getByRole("navigation", { name: "Workspaces" })
+        .getByRole("link", { name, exact: true })
+        .tap();
+    await switchTo("Sun & Moon Paths");
+    await page.waitForURL((u) => u.pathname === "/sun-moon-paths/");
+    const h = page.locator("[data-local-horizon]");
+    await h.getByText("+14.8°").waitFor();
+    assert.match(await h.innerText(), /245.0°/);
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Sky Grid", exact: true })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    await tap("Sky Grid");
+    await tap("Sky Grid");
+    await tap("Year · same time");
+    await page.waitForURL(
+      (u) =>
+        u.searchParams.get("date") !== "2026-12-13" &&
+        u.searchParams.get("time") === "16:57",
+    );
+    await tap("Pause year");
+    assert.match(await h.innerText(), /Fixed at 16:57/);
+    await tap("Side");
+    await tap("Above");
+    await tap("Oblique");
+    await tap("Play time");
+    await page.waitForURL((u) => u.searchParams.get("time") !== "16:57");
+    await tap("Pause time");
+    const saved = new URL(page.url()).search;
+    await switchTo("Moon Geometry");
+    await page.waitForURL((u) => u.pathname === "/");
+    assert.equal(new URL(page.url()).search, saved);
+    await page.locator("svg[data-share-sky-chart]").first().waitFor();
+    assert.equal(await h.count(), 0);
+  },
+);
 const previousAuth = process.env.VITE_AUTH_ENABLED;
 const previousDatabase = process.env.DATABASE_URL;
 let server;

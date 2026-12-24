@@ -214,7 +214,7 @@
       .metric-block h3 { margin-bottom: 4px; font-size: 8px; }
     }
     @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
-    .workspace-links {display:flex;gap:16px;margin:0 0 7px;font-size:13px}.workspace-links a{color:var(--muted);text-decoration:none}.workspace-links [aria-current]{color:var(--fg);border-bottom:2px solid var(--gold)}
+    .workspace-links {display:flex;gap:5px 12px;flex-wrap:wrap;margin:0 0 7px;font-size:12px}.workspace-links a{color:var(--muted);text-decoration:none}.workspace-links [aria-current]{color:var(--fg);border-bottom:2px solid var(--gold)}
     .toolbar{grid-template-columns:minmax(330px,1.3fr) minmax(360px,1.6fr) auto}.observer-fields{display:grid;grid-template-columns:2fr 1fr;gap:7px}.observer-edit{min-width:0}.observer-edit summary{cursor:pointer;color:var(--muted);font-size:12px}.observer-edit[open] summary{margin-bottom:5px}.input-wrap select{color:var(--fg);background:var(--surface-2);border:0}.time-row{grid-template-columns:minmax(130px,1fr) auto minmax(100px,1fr) auto}.icon-button{width:auto;padding:0 6px;font-size:12px}.toolbar-actions{position:static;margin:0}.visibility-feedback{display:flex;flex-wrap:wrap}.toolbar .time-group{grid-column:auto}.metrics-strip{display:block}.metrics-strip details{margin-top:8px}.metrics-strip summary{cursor:pointer;color:var(--fg);font-size:13px}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.detail-grid section{box-shadow:none}.diagram-note{position:static;max-width:none;margin:0;border:0;background:transparent}.diagram{display:flex;flex-direction:column}.diagram svg{flex:1;min-height:0}.panel-title{display:flex}.status{white-space:normal}
     @media(max-width:1050px){.toolbar{display:grid;grid-template-columns:1fr auto}.observer-edit{grid-column:1/-1}.toolbar-actions{align-self:center}.time-group{min-width:0}.observer-pair{min-width:0}.field.time-field{min-width:0}}
     @media(max-width:650px){.toolbar{display:flex;flex-direction:column;align-items:stretch}.time-group{order:-1}.time-row{grid-template-columns:auto 1fr auto}.time-row label{grid-column:1/-1}.panel-head{flex-direction:column;align-items:flex-start;gap:4px}.panel-title{gap:7px}.panel{min-height:0}.diagram svg{height:auto;flex:none;aspect-ratio:700/410}.detail-grid,.observer-fields{grid-template-columns:1fr}.visibility-feedback{font-size:11px}.toolbar-actions .button{flex:none}}
@@ -226,7 +226,7 @@
   <main class="shell">
     <header class="app-header">
       <div>
-        <nav aria-label="Workspaces" class="workspace-links"><a id="moonPathLink" href="/">Moon Path</a><a href="/lunar-parallax/" aria-current="page">Lunar Parallax</a></nav>
+        <nav aria-label="Workspaces" class="workspace-links"><a id="moonPathLink" href="/">Moon Geometry</a><a id="pathsLink" href="/sun-moon-paths/">Sun &amp; Moon Paths</a><a href="/lunar-parallax/" aria-current="page">Lunar Parallax</a></nav>
         <h1>Lunar Parallax</h1>
       </div>
       <p class="intro">Two observers, one UTC instant. Compare each local horizon, then inspect the slight convergence of their Moon sightlines.</p>
@@ -347,7 +347,10 @@
   <script>
     try {
       const saved = new URL(sessionStorage.getItem('moon-path-return') || '/', location.origin);
-      if (saved.origin === location.origin && saved.pathname === '/') document.getElementById('moonPathLink').href = '/' + saved.search;
+      if (saved.origin === location.origin && saved.pathname === '/') {
+        document.getElementById('moonPathLink').href = '/' + saved.search;
+        document.getElementById('pathsLink').href = '/sun-moon-paths/' + saved.search;
+      }
     } catch { /* Direct entry or storage disabled: use the ordinary home link. */ }
   </script>
   <script>
